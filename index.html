@@ -259,7 +259,8 @@ for(const c of coins){c.m.rotation.y+=dt*3;if(c.m.visible&&near(c.x,c.z,.8)){c.m
 if(lives>0&&safe<0&&jy<.45&&(obs.some(o=>near(o.x,o.z,.55))||npcs.some(n=>!n.car&&near(n.g.position.x,n.g.position.z,.5)))){safe=2;tone(110,.35,.2,'sawtooth');if(--lives){score=Math.max(0,score-20);say('Bump! −20')}else{gameOver()}}
 if(room&&!seen.has(f+room.n+room.t)){seen.add(f+room.n+room.t);party();gain(50,'+50 Discovered '+(room.o?room.t:room.n+' '+room.t));tone(523,.4);tone(784,.6,.1,'sine',.15)}
 mt-=dt;$('hud').textContent='Score '+score+' · Best '+best+' · '+'❤'.repeat(lives)+(mt>0?'\n'+msg:'')}
-$('ilogo').src=img.src;const start=()=>{$('intro').hidden=true;$('intro').style.display='none';document.body.classList.remove('live');cam.clearViewOffset();audio()};
+$('ilogo').src=img.src;const track=n=>{try{window.goatcounter.count({path:n,title:n,event:true})}catch(e){}};
+const start=()=>{track('start-game');$('intro').hidden=true;$('intro').style.display='none';document.body.classList.remove('live');cam.clearViewOffset();audio()};
 $('play').onclick=start;$('dir').onclick=()=>{start();openDir()};
 $('how').onclick=()=>$('help').hidden=!$('help').hidden;
 addEventListener('keydown',e=>{if(e.code==='Enter'&&$('intro').style.display!=='none')start()});
@@ -305,7 +306,7 @@ function quiz(){const [q,...a]=QS[qn++%QS.length],key=here.n+here.t,opts=a.map((
 panel('Quick quiz',q,opts.map(([v,i])=>[v,()=>{const first=!done.has(key);done.add(key);if(i)return panel('Not quite',q+' Answer: '+a[0],[]);if(first)gain(30,'+30 Quiz');party();panel('Correct!',first?'+30 points':'You already earned points in this room.',[])}]))}
 const act=$('act'),doAct=()=>{if(act.hidden||!pop.hidden)return;if(kind==='food')shop();else if(kind==='quiz')quiz();else{const k='hi'+here.t;if(!done.has(k)){done.add(k);gain(15,'+15 Greeting')}panel(here.t,'“Welcome! Keep exploring, and don’t miss your next class.” (game dialogue)',[])}act.blur()};
 act.onclick=doAct;addEventListener('keydown',e=>{if(e.code==='KeyE')doAct()});
-function gameOver(){best=Math.max(best,score);tone(220,.5,.15,'sawtooth');tone(150,.9,.15,'sawtooth',.3);
+function gameOver(){track('game-over');best=Math.max(best,score);tone(220,.5,.15,'sawtooth');tone(150,.9,.15,'sawtooth',.3);
 panel('GAME OVER','You are out! Score '+score+' · Best '+best,[['▶ Play again',restart]]);card.lastChild.remove();card.querySelector('button').focus()}
 function restart(){score=50;lives=3;got.clear();seen.clear();done.clear();safe=2;jy=vy=0;mt=0;close();floor(1);x=0;z=38;pz=38;y=0;yaw=0;pitch=.15}
 function offer(room){here=room;kind=f===1&&z<-26?'food':room?(room.o?'greet':'quiz'):'';act.hidden=!kind;if(kind)act.textContent={food:'🍛 Order food (E)',quiz:'🧠 Take quiz (E)',greet:'👋 Greet teacher (E)'}[kind]}
@@ -331,4 +332,5 @@ const w=x<0?0:1,r=R[f][w].find(r=>Math.abs(x)>r.x&&Math.abs(x)<r.x+r.w&&(r.s?z<-
 $('where').textContent=z>30?'Gate 02. Walk forward with the wheel or W; drag to look.':z>0?'ECE campus':z<-26?'ECE Cafeteria':z<-16?'Cafeteria courtyard':'Floor '+LV[f]+' · '+(r?(r.o?'Office of '+r.t:r.n+' '+r.t):Math.abs(x)<8?'Lobby':(w?'EEE':'CSE')+' corridor');
 tick(dt,fw||st,r);ren.render(scene,cam)}
 requestAnimationFrame(loop);
-</script></body></html>
+</script><script data-goatcounter="https://abirbueteee.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
