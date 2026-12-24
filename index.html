@@ -1915,22 +1915,97 @@
       wl(38.8, 70, 1.5, 1.5);
     }
 
-    // Lobby wall banners
-    function banners() {
-      const mk = (a, b, x, z, ry) => {
-        const c = document.createElement('canvas'); c.width = 1000; c.height = 240;
-        const g = c.getContext('2d');
-        g.fillStyle = '#f5ebd6'; g.fillRect(0, 0, 1000, 240);
-        g.strokeStyle = '#9e1b1f'; g.lineWidth = 10; g.strokeRect(6, 6, 988, 228);
-        try { g.drawImage(logoReadyImg, 24, 40, 160, 160); } catch (e) {}
-        g.fillStyle = '#1d2430'; g.font = '700 58px "Space Grotesk",sans-serif'; g.textBaseline = 'middle';
-        g.fillText(a, 210, 86, 760); g.fillText(b, 210, 160, 760);
-        const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding;
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.25), new THREE.MeshBasicMaterial({ map: tx }));
-        m.position.set(x, 1.9, z); m.rotation.y = ry; cur.add(m);
+    // Build a transparent deep-burgundy cutout BUET emblem (no white circle/box behind the gear)
+    function makeWallEmblem() {
+      const sz = 256;
+      const ec = document.createElement('canvas');
+      ec.width = ec.height = sz;
+      const eg = ec.getContext('2d');
+      const toCutout = src => {
+        eg.clearRect(0, 0, sz, sz);
+        eg.drawImage(src, 0, 0, sz, sz);
+        const id = eg.getImageData(0, 0, sz, sz);
+        const px = id.data;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 10) { px[i + 3] = 0; continue; }
+          // Knock out white background/grid pixels smoothly & tint ink to deep burgundy acrylic
+          const ink = Math.max(0, Math.min(1, (235 - Math.min(px[i + 1], px[i + 2])) / 175));
+          px[i] = 126; px[i + 1] = 22; px[i + 2] = 32;
+          px[i + 3] = Math.round(px[i + 3] * ink);
+        }
+        eg.putImageData(id, 0, 0);
       };
-      mk('DEPARTMENT OF COMPUTER', 'SCIENCE AND ENGINEERING', -5.25, 0.13, 0);
-      mk('DEPARTMENT OF ELECTRICAL', 'AND ELECTRONIC ENGINEERING', 5.25, 0.13, 0);
+      try {
+        toCutout(logoReadyImg);
+      } catch (e) {
+        toCutout(fallbackLogoCanvas);
+      }
+      return ec;
+    }
+
+    // Lobby wall mounted signage (2 interior banners only, matching real BUET ECE Bhaban wall)
+    function banners() {
+      const emblem = makeWallEmblem();
+      const mk = (a, b, x, z, ry) => {
+        const c = document.createElement('canvas');
+        c.width = 1600;
+        c.height = 360;
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, 1600, 360);
+
+        // Laser-cut burgundy BUET gear emblem with subtle wall standoff shadow
+        g.save();
+        g.shadowColor = 'rgba(28, 18, 12, 0.34)';
+        g.shadowBlur = 7;
+        g.shadowOffsetX = 3;
+        g.shadowOffsetY = 5;
+        g.drawImage(emblem, 28, 52, 256, 256);
+        g.restore();
+
+        // Raised dark charcoal block lettering directly on the plaster wall (no box/border)
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.font = '700 72px "Space Grotesk","Helvetica Neue",Arial,sans-serif';
+        const tx0 = 320, y1 = 140, y2 = 222, maxW = 1245;
+
+        // Subtle extrusion thickness + soft wall drop shadow
+        g.save();
+        g.shadowColor = 'rgba(24, 18, 12, 0.36)';
+        g.shadowBlur = 8;
+        g.shadowOffsetX = 3;
+        g.shadowOffsetY = 6;
+        g.fillStyle = '#181a1f';
+        g.fillText(a, tx0 + 2, y1 + 2, maxW);
+        g.fillText(b, tx0 + 2, y2 + 2, maxW);
+        g.restore();
+
+        // Matte graphite front face of the mounted letters
+        g.fillStyle = '#2d3239';
+        g.fillText(a, tx0, y1, maxW);
+        g.fillText(b, tx0, y2, maxW);
+
+        const tx = new THREE.CanvasTexture(c);
+        tx.encoding = THREE.sRGBEncoding;
+        tx.minFilter = THREE.LinearFilter;
+        tx.magFilter = THREE.LinearFilter;
+        const signMat = new THREE.MeshStandardMaterial({
+          map: tx,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.45,
+          metalness: 0.1,
+          envMapIntensity: 0.16,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1
+        });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(5.45, 1.22), signMat);
+        m.position.set(x, 1.92, z);
+        m.rotation.y = ry;
+        m.renderOrder = 1;
+        cur.add(m);
+      };
+      // Only the 2 inside lobby side-wall signs (outside gate banners removed)
       mk('DEPARTMENT OF COMPUTER', 'SCIENCE AND ENGINEERING', -7.87, -3, Math.PI / 2);
       mk('DEPARTMENT OF ELECTRICAL', 'AND ELECTRONIC ENGINEERING', 7.87, -3, -Math.PI / 2);
     }
