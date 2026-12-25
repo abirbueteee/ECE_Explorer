@@ -1176,6 +1176,92 @@
       });
     }
 
+    // Weathered light-grey concrete campus driveway (no highway stripes or zebra crossings)
+    function texCampusRoad() {
+      return mkTex('campusRoad', 256, 256, (g, w, h) => {
+        g.fillStyle = '#97948d'; g.fillRect(0, 0, w, h);
+        // Subtle concrete slab seams & weathered drainage sheen
+        g.fillStyle = 'rgba(64,62,58,0.14)';
+        for (let y = 0; y < h; y += 128) g.fillRect(0, y, w, 2);
+        for (let x = 0; x < w; x += 128) g.fillRect(x, 0, 1.6, h);
+        for (let i = 0; i < 65; i++) {
+          const rx = Math.random() * w, ry = Math.random() * h, rr = 12 + Math.random() * 24;
+          g.fillStyle = i % 2 ? 'rgba(218,214,205,0.08)' : 'rgba(72,70,66,0.08)';
+          for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+            g.beginPath(); g.arc(rx + ox, ry + oy, rr, 0, Math.PI * 2); g.fill();
+          }
+        }
+        for (let i = 0; i < 3400; i++) {
+          const l = 124 + Math.random() * 44;
+          g.fillStyle = `rgba(${l},${l - 2},${l - 6},0.22)`;
+          g.fillRect(Math.random() * w, Math.random() * h, 1.8, 1.8);
+        }
+      });
+    }
+
+    // Iconic weathered BUET campus road Alpona & student festival street art inside Gate 02
+    function texAlpona() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 256;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 1024, 256);
+
+      // Soft weathered festival color blocks painted along the campus concrete lane
+      const palette = [
+        'rgba(196,68,78,0.48)', 'rgba(68,162,178,0.46)', 'rgba(216,174,64,0.48)',
+        'rgba(212,110,74,0.45)', 'rgba(72,158,108,0.44)', 'rgba(104,116,184,0.44)'
+      ];
+      const cols = 10, cw = 944 / cols;
+      for (let i = 0; i < cols; i++) {
+        const bx = 40 + i * cw;
+        g.fillStyle = palette[i % palette.length];
+        g.fillRect(bx + 3, 28, cw - 6, 94);
+        g.fillStyle = palette[(i + 3) % palette.length];
+        g.fillRect(bx + 3, 134, cw - 6, 94);
+      }
+
+      // Traditional white/cream Bengali Alpona lotus mandalas & scalloped borders
+      const drawLotus = (cx, cy, r) => {
+        g.save();
+        g.translate(cx, cy);
+        g.strokeStyle = 'rgba(248,244,234,0.68)';
+        g.lineWidth = 3;
+        g.beginPath(); g.arc(0, 0, r * 0.34, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+        for (let k = 0; k < 12; k++) {
+          g.rotate(Math.PI / 6);
+          g.beginPath();
+          g.moveTo(0, r * 0.36);
+          g.quadraticCurveTo(r * 0.22, r * 0.68, 0, r * 0.96);
+          g.quadraticCurveTo(-r * 0.22, r * 0.68, 0, r * 0.36);
+          g.stroke();
+        }
+        g.restore();
+      };
+      for (let i = 0; i < 5; i++) {
+        drawLotus(134 + i * 188, 128, 62 + (i % 2) * 14);
+      }
+      // Scalloped border lines along top & bottom edges of the painted zone
+      g.strokeStyle = 'rgba(246,240,228,0.58)';
+      g.lineWidth = 3.5;
+      g.beginPath(); g.moveTo(36, 22); g.lineTo(988, 22); g.moveTo(36, 234); g.lineTo(988, 234); g.stroke();
+      for (let sx = 54; sx < 974; sx += 28) {
+        g.beginPath(); g.arc(sx, 22, 10, 0, Math.PI); g.stroke();
+        g.beginPath(); g.arc(sx, 234, 10, Math.PI, Math.PI * 2); g.stroke();
+      }
+
+      // Natural footstep/tire wear so concrete grain peeks through realistically
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 1400; i++) {
+        g.fillStyle = `rgba(0,0,0,${0.12 + Math.random() * 0.34})`;
+        g.fillRect(Math.random() * 1024, Math.random() * 256, 4 + Math.random() * 12, 2 + Math.random() * 6);
+      }
+      g.globalCompositeOperation = 'source-over';
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      return t;
+    }
+
     function texConcrete() {
       return mkTex('concrete', 256, 256, (g, w, h) => {
         g.fillStyle = '#d1c5b0'; g.fillRect(0, 0, w, h);
@@ -1737,89 +1823,147 @@
       return g;
     }
 
+    // Classic cream-and-maroon BUET Campus Shuttle Microbus (as seen inside Gate 02)
+    function buetBus(x, z, ry = 0) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const bodyM = mat('#ece7dc', { r:0.36, m:0.18, evi:0.32 });
+      const stripeM = mat('#7e2624', { r:0.45, m:0.12, evi:0.24 });
+      const glassM = mat('#1d2a3a', { r:0.14, m:0.5, evi:0.55 });
+      const wheelM = mat('#22262e', { r:0.86, evi:0.12 });
+      const rimM = mat('#c2cad4', { m:0.65, r:0.3, evi:0.45 });
+
+      // Main microbus cabin body & rounded roof cap
+      const body = new THREE.Mesh(G, bodyM); body.scale.set(6.4, 1.92, 2.1); body.position.set(0, 1.4, 0); body.castShadow = body.receiveShadow = true; g.add(body);
+      const roof = new THREE.Mesh(G, bodyM); roof.scale.set(6.0, 0.22, 1.92); roof.position.set(0, 2.45, 0); roof.castShadow = true; g.add(roof);
+      const acPod = new THREE.Mesh(G, mat('#dad4c8', { r:0.6, evi:0.2 })); acPod.scale.set(1.8, 0.22, 1.18); acPod.position.set(-0.3, 2.66, 0); g.add(acPod);
+      // Signature BUET maroon waist stripe + bumper trim
+      const stripe = new THREE.Mesh(G, stripeM); stripe.scale.set(6.44, 0.22, 2.13); stripe.position.set(0, 1.08, 0); g.add(stripe);
+      const bumper = new THREE.Mesh(G, mat('#343a44', { r:0.6, evi:0.2 })); bumper.scale.set(6.52, 0.28, 2.14); bumper.position.set(0, 0.44, 0); g.add(bumper);
+      // Side windows & front/rear windshields
+      const sideWin = new THREE.Mesh(G, glassM); sideWin.scale.set(5.45, 0.72, 2.14); sideWin.position.set(-0.15, 1.82, 0); g.add(sideWin);
+      for (const px of [-2.2, -1.1, 0, 1.1, 2.2]) {
+        const pil = new THREE.Mesh(G, bodyM); pil.scale.set(0.11, 0.76, 2.16); pil.position.set(px, 1.82, 0); g.add(pil);
+      }
+      const frontWin = new THREE.Mesh(G, glassM); frontWin.scale.set(0.06, 0.84, 1.84); frontWin.position.set(3.2, 1.82, 0); g.add(frontWin);
+      const rearWin = new THREE.Mesh(G, glassM); rearWin.scale.set(0.06, 0.68, 1.62); rearWin.position.set(-3.2, 1.86, 0); g.add(rearWin);
+
+      // Bangla BUET side lettering panel on both sides
+      const lc = document.createElement('canvas'); lc.width = 512; lc.height = 64;
+      const lg = lc.getContext('2d');
+      lg.fillStyle = '#ece7dc'; lg.fillRect(0, 0, 512, 64);
+      lg.fillStyle = '#7e2624'; lg.textAlign = 'center'; lg.textBaseline = 'middle';
+      lg.font = '700 28px "Noto Sans Bengali","Space Grotesk",sans-serif';
+      lg.fillText('বাংলাদেশ প্রকৌশল বিশ্ববিদ্যালয় · বুয়েট', 256, 34, 490);
+      const lt = new THREE.CanvasTexture(lc); lt.encoding = THREE.sRGBEncoding;
+      const lMat = new THREE.MeshBasicMaterial({ map: lt });
+      for (const s of [-1, 1]) {
+        const pn = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.46), lMat);
+        pn.position.set(-0.1, 1.32, s * 1.065);
+        pn.rotation.y = s > 0 ? 0 : Math.PI;
+        g.add(pn);
+      }
+
+      // Wheels, headlights & taillights
+      for (const wx of [-1.95, 2.05]) for (const wz of [-1.02, 1.02]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 12), wheelM);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.4, wz); g.add(wh);
+        const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.26, 10), rimM);
+        rm.rotation.x = Math.PI / 2; rm.position.set(wx, 0.4, wz); g.add(rm);
+      }
+      const hlM = new THREE.MeshBasicMaterial({ color: srgb('#fff5d6') });
+      const tlM = new THREE.MeshBasicMaterial({ color: srgb('#d92929') });
+      for (const lz of [-0.72, 0.72]) {
+        const hl = new THREE.Mesh(G, hlM); hl.scale.set(0.06, 0.2, 0.34); hl.position.set(3.22, 0.86, lz); g.add(hl);
+        const tl = new THREE.Mesh(G, tlM); tl.scale.set(0.06, 0.28, 0.22); tl.position.set(-3.22, 0.94, lz); g.add(tl);
+      }
+      out.add(g);
+      walls.push([x - 3.3, x + 3.3, z - 1.12, z + 1.12, 2.6, 1]);
+      return g;
+    }
+
     function campus() {
-      const aspTex = texAsphalt().clone(); aspTex.repeat.set(28, 2); aspTex.needsUpdate = true;
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(140, 6.2), new THREE.MeshStandardMaterial({ map: aspTex, roughness: 0.88, envMapIntensity: 0.16 }));
-      road.rotation.x = -Math.PI / 2; road.position.set(35, -0.006, 22); road.receiveShadow = true; out.add(road);
-      const lM = new THREE.MeshBasicMaterial({ color: srgb('#dedad0') });
-      for (let rx = -30; rx < 100; rx += 4.6) {
-        const d = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.12), lM);
-        d.rotation.x = -Math.PI / 2; d.position.set(rx, -0.002, 22); out.add(d);
-      }
-      for (const rz of [19.1, 24.9]) {
-        const e = new THREE.Mesh(new THREE.PlaneGeometry(140, 0.1), lM);
-        e.rotation.x = -Math.PI / 2; e.position.set(35, -0.002, rz); out.add(e);
-      }
-      for (const zx of [13, 66]) for (let i = 0; i < 6; i++) {
-        const zc = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), lM);
-        zc.rotation.x = -Math.PI / 2; zc.position.set(zx, -0.001, 19.9 + i * 0.82); out.add(zc);
-      }
-      for (const cz of [18.8, 25.2]) box(35, -0.02, cz, 140, 0.16, 0.24, '#b3a48c', 0, out, { evi:0.14 });
+      // Main BUET West Palashi concrete campus driveway (authentic university lane, no city highway stripes/zebra crossings)
+      const laneTex = texCampusRoad().clone(); laneTex.repeat.set(22, 1.4); laneTex.needsUpdate = true;
+      const laneMat = new THREE.MeshStandardMaterial({ map: laneTex, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.16 });
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(144, 6.8), laneMat);
+      road.rotation.x = -Math.PI / 2; road.position.set(36, -0.006, 22); road.receiveShadow = true; out.add(road);
 
-      // Continuous paved university sidewalks along both sides of Gate 02 road
-      const swTex = texConcrete().clone(); swTex.repeat.set(22, 1.5); swTex.needsUpdate = true;
+      // Iconic weathered BUET street Alpona painted directly on the concrete campus road inside Gate 02
+      const alp = new THREE.Mesh(
+        new THREE.PlaneGeometry(42, 5.4),
+        new THREE.MeshStandardMaterial({ map: texAlpona(), transparent: true, roughness: 0.88, metalness: 0, depthWrite: false, envMapIntensity: 0.12 })
+      );
+      alp.rotation.x = -Math.PI / 2; alp.position.set(40, -0.001, 22); alp.receiveShadow = true; out.add(alp);
+
+      // Natural concrete roadside lay-by along the ECE Bhaban side (seamless with campus driveway, no painted traffic parking bays)
+      const bayTex = texCampusRoad().clone(); bayTex.repeat.set(8, 0.9); bayTex.needsUpdate = true;
+      const pBay = new THREE.Mesh(new THREE.PlaneGeometry(49, 4.4), new THREE.MeshStandardMaterial({ map: bayTex, roughness: 0.87, envMapIntensity: 0.16 }));
+      pBay.rotation.x = -Math.PI / 2; pBay.position.set(33.5, -0.005, 16.4); pBay.receiveShadow = true; out.add(pBay);
+
+      // Low weathered campus curbs bordering the grass strips (broken cleanly at walkway & lay-by)
+      box(-19.5, -0.02, 18.55, 32, 0.14, 0.22, '#b0a695', 0, out, { evi:0.14 });
+      box(63.2, -0.02, 18.55, 10.4, 0.14, 0.22, '#b0a695', 0, out, { evi:0.14 });
+      box(17, -0.02, 25.45, 104, 0.14, 0.22, '#b0a695', 0, out, { evi:0.14 });
+
+      // Neat campus pedestrian footpaths (north side along ECE Bhaban & narrow brick-edged south verge path)
+      const swTex = texConcrete().clone(); swTex.repeat.set(20, 1); swTex.needsUpdate = true;
       const swMat = new THREE.MeshStandardMaterial({ map: swTex, roughness: 0.88, envMapIntensity: 0.14 });
-      const nWalk = new THREE.Mesh(new THREE.PlaneGeometry(117, 3.0), swMat);
-      nWalk.rotation.x = -Math.PI / 2; nWalk.position.set(17.5, 0, 17.3); nWalk.receiveShadow = true; out.add(nWalk);
-      const sWalk = new THREE.Mesh(new THREE.PlaneGeometry(117, 3.2), swMat);
-      sWalk.rotation.x = -Math.PI / 2; sWalk.position.set(17.5, 0, 26.8); sWalk.receiveShadow = true; out.add(sWalk);
+      const nWalk = new THREE.Mesh(new THREE.PlaneGeometry(106, 2.4), swMat);
+      nWalk.rotation.x = -Math.PI / 2; nWalk.position.set(15, 0.002, 13.0); nWalk.receiveShadow = true; out.add(nWalk);
+      const sEdgeTex = texPaver().clone(); sEdgeTex.repeat.set(28, 1); sEdgeTex.needsUpdate = true;
+      const sWalk = new THREE.Mesh(new THREE.PlaneGeometry(104, 1.5), new THREE.MeshStandardMaterial({ map: sEdgeTex, roughness: 0.88, envMapIntensity: 0.14 }));
+      sWalk.rotation.x = -Math.PI / 2; sWalk.position.set(17, -0.003, 26.3); sWalk.receiveShadow = true; out.add(sWalk);
 
-      // Interlocking-brick university forecourt plaza
-      const pavTex = texPaver().clone(); pavTex.repeat.set(34, 6); pavTex.needsUpdate = true;
-      const plaza = new THREE.Mesh(new THREE.PlaneGeometry(110, 14.2), new THREE.MeshStandardMaterial({ map: pavTex, roughness: 0.88, envMapIntensity: 0.14 }));
-      plaza.rotation.x = -Math.PI / 2; plaza.position.set(15, 0.001, 8.7); plaza.receiveShadow = true; out.add(plaza);
+      // Warm interlocking-brick ECE Bhaban entrance courtyard (compact forecourt, framed by campus grass & shrubs)
+      const pavTex = texPaver().clone(); pavTex.repeat.set(18, 4.5); pavTex.needsUpdate = true;
+      const plaza = new THREE.Mesh(new THREE.PlaneGeometry(58, 10.4), new THREE.MeshStandardMaterial({ map: pavTex, roughness: 0.88, envMapIntensity: 0.14 }));
+      plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.001, 6.7); plaza.receiveShadow = true; out.add(plaza);
 
-      const bandM = new THREE.MeshStandardMaterial({ color: srgb('#b8a88d'), roughness: 0.86, envMapIntensity: 0.14 });
-      for (const bx of [-24, -8, 8, 24, 40, 56]) {
-        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 14.2), bandM);
-        strip.rotation.x = -Math.PI / 2; strip.position.set(bx, 0.003, 8.7); strip.receiveShadow = true; out.add(strip);
-      }
-      const hStrip = new THREE.Mesh(new THREE.PlaneGeometry(110, 0.45), bandM);
-      hStrip.rotation.x = -Math.PI / 2; hStrip.position.set(15, 0.003, 8.4); hStrip.receiveShadow = true; out.add(hStrip);
-
-      // Central entrance walkway from road to portico
+      // Central entrance walkway from campus road straight into the ECE Bhaban portico
       const cPavTex = texPaver().clone(); cPavTex.repeat.set(3, 9); cPavTex.needsUpdate = true;
       const walkPath = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 17.2), new THREE.MeshStandardMaterial({ map: cPavTex, color: srgb('#e3d7c3'), roughness: 0.86, envMapIntensity: 0.14 }));
-      walkPath.rotation.x = -Math.PI / 2; walkPath.position.set(0, 0.007, 10.2); walkPath.receiveShadow = true; out.add(walkPath);
-      for (const [bx, bz] of [[-2.7,8.4],[2.7,8.4],[-2.7,12.2],[2.7,12.2],[-2.7,15.2],[2.7,15.2]]) {
-        const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.72, 10), mat('#3d4654', { m:0.5, r:0.38, evi:0.35 }));
-        bl.position.set(bx, 0.36, bz); bl.castShadow = true; out.add(bl);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 10), mat('#d9ae5e', { m:0.45, r:0.32, evi:0.32 }));
-        cap.position.set(bx, 0.64, bz); out.add(cap);
+      walkPath.rotation.x = -Math.PI / 2; walkPath.position.set(0, 0.007, 10.0); walkPath.receiveShadow = true; out.add(walkPath);
+      for (const [bx, bz] of [[-2.7,8.4],[2.7,8.4],[-2.7,12.2],[2.7,12.2],[-2.7,15.4],[2.7,15.4]]) {
+        const bl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.7, 10), mat('#3d4654', { m:0.5, r:0.38, evi:0.35 }));
+        bl.position.set(bx, 0.35, bz); bl.castShadow = true; out.add(bl);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), mat('#d9ae5e', { m:0.45, r:0.32, evi:0.32 }));
+        cap.position.set(bx, 0.62, bz); out.add(cap);
       }
 
-      // Striped asphalt faculty parking bay
-      const pAsp = texAsphalt().clone(); pAsp.repeat.set(8, 2); pAsp.needsUpdate = true;
-      const pBay = new THREE.Mesh(new THREE.PlaneGeometry(38, 5.2), new THREE.MeshStandardMaterial({ map: pAsp, roughness: 0.88, envMapIntensity: 0.16 }));
-      pBay.rotation.x = -Math.PI / 2; pBay.position.set(27, 0.006, 16.0); pBay.receiveShadow = true; out.add(pBay);
-      box(27, -0.02, 13.35, 38.2, 0.14, 0.22, '#b3a48c', 0, out, { evi:0.14 });
-      for (const sx of [8.2, 19.2, 33.2, 45.8]) {
-        const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 4.6), lM);
-        ln.rotation.x = -Math.PI / 2; ln.position.set(sx, 0.009, 16.0); out.add(ln);
+      // Concrete apron around Power Plant & Substation (set behind the green roadside lawn strip)
+      const apTex = texConcrete().clone(); apTex.repeat.set(16, 7); apTex.needsUpdate = true;
+      const apron = new THREE.Mesh(new THREE.PlaneGeometry(67.6, 28.4), new THREE.MeshStandardMaterial({ map: apTex, color: srgb('#d9d0be'), roughness: 0.88, envMapIntensity: 0.14 }));
+      apron.rotation.x = -Math.PI / 2; apron.position.set(35.8, -0.005, 45.8); apron.receiveShadow = true; out.add(apron);
+
+      // Low brick-curbed green shrub planters hugging the base of ECE Bhaban (matching video frontage)
+      for (const [px, pw] of [[-22.5, 11], [22.5, 11], [-34.5, 6.5], [34.5, 6.5]]) {
+        box(px, 0, 5.4, pw, 0.34, 2.2, '#9e7d62', 1, out, { evi:0.14 });
+        box(px, 0.32, 5.4, pw - 0.5, 0.06, 1.7, '#3d2c1e', 0, out, { evi:0.06 });
+        box(px, 0.36, 5.4, pw - 1.0, 0.44, 1.25, '#2b6e2c', 0, out, { r:0.9, evi:0.12 });
+      }
+      // Lush ornamental bushes along the south grass verge inside Gate 02
+      for (const bx of [8, 22, 36, 50, 62]) {
+        ball(bx, 0.52, 28.4, 0.72, '#2d702a', out, { r:0.9, evi:0.12 });
+        ball(bx + 0.65, 0.44, 28.8, 0.55, '#388232', out, { r:0.9, evi:0.12 });
       }
 
-      // Concrete apron around Power Plant & Substation
-      const apTex = texConcrete().clone(); apTex.repeat.set(16, 8); apTex.needsUpdate = true;
-      const apron = new THREE.Mesh(new THREE.PlaneGeometry(67.6, 31.6), new THREE.MeshStandardMaterial({ map: apTex, color: srgb('#d9d0be'), roughness: 0.88, envMapIntensity: 0.14 }));
-      apron.rotation.x = -Math.PI / 2; apron.position.set(35.8, -0.005, 44.2); apron.receiveShadow = true; out.add(apron);
+      // Parked campus sedans & classic BUET shuttle microbus along the campus roadside
+      sedan(14.5, 16.0, '#e4eaf0', 0);
+      sedan(25.0, 16.0, '#2e5585', 0);
+      sedan(35.5, 16.0, '#b03438', 0);
+      buetBus(49.5, 16.0, Math.PI);
 
-      // Two compact trimmed brick planters flanking the portico
-      for (const px of [-23, 23]) {
-        box(px, 0, 6.2, 10, 0.36, 2.6, '#9e8a70', 1, out, { evi:0.14 });
-        box(px, 0.34, 6.2, 9.4, 0.06, 2.0, '#3d2c1e', 0, out, { evi:0.06 });
-        box(px, 0.38, 6.2, 8.8, 0.38, 1.4, '#2b6e2c', 0, out, { r:0.9, evi:0.12 });
+      // Leafy campus shade trees bordering the driveway & courtyard (matching lush green BUET canopy)
+      [
+        [-31, 9.6, 1.05], [-15, 9.6, 0.95], [15, 9.6, 0.95], [31, 9.6, 1.0],
+        [48, 9.8, 1.05], [-22, 30.2, 1.05], [42, 29.5, 1.05], [58, 29.4, 1.1]
+      ].forEach(([tx, tz, ts]) => campusTree(tx, tz, ts));
+
+      // Understated campus pathway lamps spaced naturally along the lane
+      for (let lx = -14; lx <= 58; lx += 24) {
+        streetLamp(lx, 14.0, 0);
+        streetLamp(lx + 10, 27.1, Math.PI);
       }
-
-      // Parked faculty sedans in bay
-      sedan(13.5, 16.5, '#e4eaf0', 0);
-      sedan(26.2, 16.5, '#2e5585', 0);
-      sedan(39.5, 16.5, '#b03438', 0);
-
-      // 6 shade trees in neat brick tree-pits (NO coconut/palm trees!)
-      [[-31,10.5,1.05],[-15,10.5,0.95],[15,10.5,0.95],[31,10.5,1.0],[48,11.2,1.0],[-22,30.2,1.05]].forEach(([tx, tz, ts]) => campusTree(tx, tz, ts));
-
-      // Street lamps along Gate 02 road
-      for (let lx = -16; lx <= 56; lx += 18) { streetLamp(lx, 18.2, 0); streetLamp(lx, 25.8, Math.PI); }
 
       // West campus mini playing field marking
       const field = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), new THREE.MeshStandardMaterial({ color: srgb('#336b2a'), roughness: 0.94, envMapIntensity: 0.1 }));
@@ -2462,7 +2606,9 @@
           const car = sedan(i * 30 - 30, 74 + (i % 2) * 4, cars[i], 0, true);
           npcs.push({ g: car, legs: [], x1: -55, x2: 55, v: 7 + i, car: 1 });
         }
-        for (let i = 0; i < 8; i++) walker(-8, 60, 8.8 + (i % 4) * 1.6, i, 0.65 + (i % 3) * 0.28);
+        // Students strolling along the campus footpath & alpona driveway inside Gate 02
+        const walkZ = [13.0, 20.4, 23.4, 26.2];
+        for (let i = 0; i < 8; i++) walker(-8, 60, walkZ[i % 4], i, 0.65 + (i % 3) * 0.28);
       }
     }
 
