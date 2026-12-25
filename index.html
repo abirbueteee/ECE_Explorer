@@ -1206,26 +1206,41 @@
       const g = c.getContext('2d');
       g.clearRect(0, 0, 1024, 256);
 
-      // Soft weathered festival color blocks painted along the campus concrete lane
+      // Bold colorful BUET ECE campus street art blocks (cyan, yellow, crimson, magenta, blue)
       const palette = [
-        'rgba(196,68,78,0.48)', 'rgba(68,162,178,0.46)', 'rgba(216,174,64,0.48)',
-        'rgba(212,110,74,0.45)', 'rgba(72,158,108,0.44)', 'rgba(104,116,184,0.44)'
+        'rgba(34,178,204,0.62)', 'rgba(235,192,46,0.62)', 'rgba(218,54,72,0.6)',
+        'rgba(224,108,58,0.58)', 'rgba(66,104,202,0.58)', 'rgba(182,62,146,0.56)',
+        'rgba(52,174,116,0.58)'
       ];
-      const cols = 10, cw = 944 / cols;
+      const cols = 12, cw = 964 / cols;
       for (let i = 0; i < cols; i++) {
-        const bx = 40 + i * cw;
+        const bx = 30 + i * cw;
         g.fillStyle = palette[i % palette.length];
-        g.fillRect(bx + 3, 28, cw - 6, 94);
+        g.fillRect(bx + 2, 22, cw - 4, 102);
         g.fillStyle = palette[(i + 3) % palette.length];
-        g.fillRect(bx + 3, 134, cw - 6, 94);
+        g.fillRect(bx + 2, 132, cw - 4, 102);
+      }
+
+      // Sweeping decorative wave ribbons & graphic circles matching the ECE street art
+      g.lineWidth = 7;
+      for (let k = 0; k < 3; k++) {
+        g.strokeStyle = ['rgba(255,246,220,0.72)', 'rgba(240,72,96,0.68)', 'rgba(56,214,234,0.68)'][k];
+        g.beginPath();
+        for (let sx = 32; sx <= 992; sx += 16) {
+          const sy = 128 + Math.sin(sx * 0.022 + k * 2.1) * (46 + k * 14);
+          if (sx === 32) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+        }
+        g.stroke();
       }
 
       // Traditional white/cream Bengali Alpona lotus mandalas & scalloped borders
       const drawLotus = (cx, cy, r) => {
         g.save();
         g.translate(cx, cy);
-        g.strokeStyle = 'rgba(248,244,234,0.68)';
-        g.lineWidth = 3;
+        g.fillStyle = 'rgba(248,244,234,0.22)';
+        g.beginPath(); g.arc(0, 0, r * 0.62, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(252,248,240,0.78)';
+        g.lineWidth = 3.2;
         g.beginPath(); g.arc(0, 0, r * 0.34, 0, Math.PI * 2); g.stroke();
         g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
         for (let k = 0; k < 12; k++) {
@@ -1239,27 +1254,127 @@
         g.restore();
       };
       for (let i = 0; i < 5; i++) {
-        drawLotus(134 + i * 188, 128, 62 + (i % 2) * 14);
+        drawLotus(126 + i * 192, 128, 64 + (i % 2) * 14);
       }
-      // Scalloped border lines along top & bottom edges of the painted zone
-      g.strokeStyle = 'rgba(246,240,228,0.58)';
+      g.strokeStyle = 'rgba(250,246,238,0.65)';
       g.lineWidth = 3.5;
-      g.beginPath(); g.moveTo(36, 22); g.lineTo(988, 22); g.moveTo(36, 234); g.lineTo(988, 234); g.stroke();
-      for (let sx = 54; sx < 974; sx += 28) {
-        g.beginPath(); g.arc(sx, 22, 10, 0, Math.PI); g.stroke();
-        g.beginPath(); g.arc(sx, 234, 10, Math.PI, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(30, 18); g.lineTo(994, 18); g.moveTo(30, 238); g.lineTo(994, 238); g.stroke();
+      for (let sx = 46; sx < 982; sx += 28) {
+        g.beginPath(); g.arc(sx, 18, 10, 0, Math.PI); g.stroke();
+        g.beginPath(); g.arc(sx, 238, 10, Math.PI, Math.PI * 2); g.stroke();
       }
 
       // Natural footstep/tire wear so concrete grain peeks through realistically
       g.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < 1400; i++) {
-        g.fillStyle = `rgba(0,0,0,${0.12 + Math.random() * 0.34})`;
-        g.fillRect(Math.random() * 1024, Math.random() * 256, 4 + Math.random() * 12, 2 + Math.random() * 6);
+      for (let i = 0; i < 1200; i++) {
+        g.fillStyle = `rgba(0,0,0,${0.1 + Math.random() * 0.28})`;
+        g.fillRect(Math.random() * 1024, Math.random() * 256, 4 + Math.random() * 11, 2 + Math.random() * 5);
       }
       g.globalCompositeOperation = 'source-over';
       const t = new THREE.CanvasTexture(c);
       t.encoding = THREE.sRGBEncoding;
       return t;
+    }
+
+    // Procedural Dhaka residential high-rise facade (Azimpur Govt Quarter & city skyline towers)
+    function texDhakaTower(key, wallCol, bandCol, glassCol) {
+      return mkTex('dt_' + key, 256, 256, (g, w, h) => {
+        g.fillStyle = wallCol; g.fillRect(0, 0, w, h);
+        const rows = 8, cols = 6, rh = h / rows, cw = w / cols;
+        for (let r = 0; r < rows; r++) {
+          const y0 = r * rh;
+          // Horizontal concrete floor slab & shadow line
+          g.fillStyle = bandCol;
+          g.fillRect(0, y0, w, 4);
+          g.fillStyle = 'rgba(28,32,38,0.16)';
+          g.fillRect(0, y0 + 4, w, 2.5);
+          for (let c = 0; c < cols; c++) {
+            const x0 = c * cw;
+            // Recessed balcony / window bay
+            g.fillStyle = glassCol;
+            g.fillRect(x0 + 5, y0 + 7, cw - 10, rh - 14);
+            // Balcony parapet rail & vertical grille bars
+            g.fillStyle = wallCol;
+            g.fillRect(x0 + 4, y0 + rh - 11, cw - 8, 8);
+            g.fillStyle = 'rgba(42,48,58,0.38)';
+            g.fillRect(x0 + 5, y0 + rh - 12, cw - 10, 1.5);
+            g.fillRect(x0 + cw * 0.5, y0 + 7, 1.5, rh - 18);
+          }
+        }
+        // Subtle Dhaka monsoon concrete patina
+        for (let i = 0; i < 650; i++) {
+          g.fillStyle = i % 2 ? 'rgba(60,55,48,0.05)' : 'rgba(255,255,255,0.05)';
+          g.fillRect(Math.random() * w, Math.random() * h, 2, 4);
+        }
+      });
+    }
+
+    // Warm apartment window glow mask for Dusk/Night Dhaka skyline
+    function texDhakaNight() {
+      return mkTex('dt_night', 256, 256, (g, w, h) => {
+        g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+        const rows = 8, cols = 6, rh = h / rows, cw = w / cols;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const v = Math.sin(r * 19.3 + c * 11.7);
+          if (v > 0.18) {
+            g.fillStyle = (r + c) % 3 === 0 ? '#ffe5a3' : '#ffc966';
+            g.fillRect(c * cw + 6, r * rh + 8, cw - 12, rh - 20);
+          }
+        }
+      });
+    }
+
+    // Terracotta-red & cream institutional BUET neighboring block texture (seen in 360° video)
+    function texRedCampus() {
+      return mkTex('red_campus', 256, 256, (g, w, h) => {
+        g.fillStyle = '#a83c32'; g.fillRect(0, 0, w, h);
+        const rows = 6, rh = h / rows;
+        for (let r = 0; r < rows; r++) {
+          const y0 = r * rh;
+          g.fillStyle = '#dfd6c5'; g.fillRect(0, y0, w, 7);
+          g.fillStyle = '#242b35'; g.fillRect(10, y0 + 11, w - 20, rh - 22);
+          g.fillStyle = '#a83c32';
+          for (let x = 44; x < w - 20; x += 48) g.fillRect(x, y0 + 10, 8, rh - 20);
+          g.fillStyle = 'rgba(215,228,242,0.12)';
+          for (let x = 14; x < w - 20; x += 48) g.fillRect(x, y0 + 13, 24, rh - 28);
+        }
+      });
+    }
+
+    // Palashi roadside ground-floor Dhaka shopfronts & shutters (outside Gate 02)
+    function texShopStrip() {
+      return mkTex('shop_strip', 512, 128, (g, w, h) => {
+        g.fillStyle = '#d6ccbc'; g.fillRect(0, 0, w, h);
+        const shops = [
+          ['PALASHI PHOTOCOPY & PRINT', '#1d4d73', '#d9e3ec'],
+          ['BUET BOOK & STATIONERY', '#7d2028', '#f5e6c8'],
+          ['PALASHI PHARMACY', '#17664b', '#e2f2eb'],
+          ['WEST PALASHI CAFE & TEA', '#8f4a19', '#f7e5c6']
+        ];
+        const sw = w / shops.length;
+        shops.forEach(([label, signCol, awCol], i) => {
+          const x0 = i * sw;
+          // Shop signboard band
+          g.fillStyle = signCol; g.fillRect(x0 + 4, 8, sw - 8, 28);
+          g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.font = '700 10px "Space Grotesk",sans-serif';
+          g.fillText(label, x0 + sw / 2, 22, sw - 14);
+          // Corrugated shutter / open shop interior
+          g.fillStyle = i % 2 ? '#232830' : '#4a5564';
+          g.fillRect(x0 + 8, 42, sw - 16, 78);
+          // Warm interior light glow for open stalls
+          if (i % 2) {
+            g.fillStyle = '#f2d08a';
+            g.fillRect(x0 + 16, 48, sw - 32, 12);
+          } else {
+            g.fillStyle = 'rgba(255,255,255,0.14)';
+            for (let sy = 48; sy < 116; sy += 8) g.fillRect(x0 + 8, sy, sw - 16, 2);
+          }
+          // Awning stripe
+          g.fillStyle = awCol;
+          g.fillRect(x0 + 5, 36, sw - 10, 6);
+        });
+      });
     }
 
     function texConcrete() {
@@ -1881,6 +1996,276 @@
       return g;
     }
 
+    // Classic Green Dhaka CNG Auto-Rickshaw for outer Palashi-Azimpur Road
+    function cngAuto(x, z, ry = 0) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const grn = mat('#137a43', { r:0.4, m:0.25, evi:0.32 });
+      const topM = mat('#2a3038', { r:0.7, evi:0.18 });
+      const gls = mat('#1d2a3a', { r:0.16, m:0.45, evi:0.5 });
+      const whM = mat('#22262e', { r:0.86, evi:0.12 });
+      const body = new THREE.Mesh(G, grn); body.scale.set(2.35, 0.78, 1.24); body.position.set(0, 0.62, 0); g.add(body);
+      const hood = new THREE.Mesh(G, grn); hood.scale.set(0.62, 0.62, 1.12); hood.position.set(1.08, 0.64, 0); g.add(hood);
+      const roof = new THREE.Mesh(G, topM); roof.scale.set(2.1, 0.14, 1.22); roof.position.set(-0.08, 1.58, 0); g.add(roof);
+      const fWin = new THREE.Mesh(G, gls); fWin.scale.set(0.06, 0.56, 1.04); fWin.position.set(0.95, 1.25, 0); g.add(fWin);
+      for (const px of [-1.05, 0.05, 0.92]) for (const pz of [-0.56, 0.56]) {
+        const p = new THREE.Mesh(G, grn); p.scale.set(0.08, 0.58, 0.08); p.position.set(px, 1.26, pz); g.add(p);
+      }
+      // Yellow Dhaka registration stripe & headlight
+      const yB = new THREE.Mesh(G, mat('#eab308', { r:0.5, evi:0.2 })); yB.scale.set(2.38, 0.1, 1.26); yB.position.set(0, 0.88, 0); g.add(yB);
+      const hl = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ color: srgb('#fff5d6') })); hl.scale.set(0.06, 0.16, 0.22); hl.position.set(1.4, 0.66, 0); g.add(hl);
+      // 3 wheels (1 front, 2 rear)
+      for (const [wx, wz] of [[1.05, 0], [-0.82, -0.6], [-0.82, 0.6]]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10), whM);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.24, wz); g.add(wh);
+      }
+      out.add(g);
+      return g;
+    }
+
+    // Traditional colorful Dhaka Cycle Rickshaw parked near Gate 02
+    function rickshaw(x, z, ry = 0, hoodCol = '#c42736') {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const bodyM = mat(hoodCol, { r:0.55, evi:0.2 });
+      const trimM = mat('#e5b869', { r:0.5, evi:0.22 });
+      const frM = mat('#2a3038', { m:0.45, r:0.45, evi:0.25 });
+      const seat = new THREE.Mesh(G, bodyM); seat.scale.set(0.95, 0.52, 1.02); seat.position.set(-0.35, 0.72, 0); g.add(seat);
+      const hood = new THREE.Mesh(G, bodyM); hood.scale.set(0.88, 0.72, 1.04); hood.position.set(-0.42, 1.32, 0); g.add(hood);
+      const rib = new THREE.Mesh(G, trimM); rib.scale.set(0.9, 0.08, 1.06); rib.position.set(-0.42, 1.68, 0); g.add(rib);
+      const frame = new THREE.Mesh(G, frM); frame.scale.set(1.45, 0.07, 0.1); frame.position.set(0.32, 0.56, 0); g.add(frame);
+      const handle = new THREE.Mesh(G, frM); handle.scale.set(0.06, 0.56, 0.56); handle.position.set(0.92, 0.86, 0); g.add(handle);
+      for (const [wx, wz] of [[0.95, 0], [-0.45, -0.56], [-0.45, 0.56]]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 12), frM);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.34, wz); g.add(wh);
+      }
+      out.add(g);
+      return g;
+    }
+
+    // ===== 360° Surrounding Dhaka City, Palashi Streetscape & Azimpur High-Rise Skyline =====
+    function dhakaCity() {
+      const isNight = tod === 'Night', isEve = tod === 'Evening';
+      const nightMask = texDhakaNight();
+      const mkTowerMat = (key, wall, band, gls) => {
+        const t = texDhakaTower(key, wall, band, gls).clone();
+        t.needsUpdate = true;
+        return new THREE.MeshStandardMaterial({
+          map: t, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.14,
+          emissive: srgb('#ffd584'), emissiveMap: nightMask,
+          emissiveIntensity: isNight ? 0.88 : isEve ? 0.32 : 0
+        });
+      };
+
+      // Shared Dhaka architectural palettes (Azimpur white high-rises, cream mid-rises, muted terracotta)
+      const matWhiteHi = mkTowerMat('wh', '#e8e5dd', '#cfc8ba', '#3b4a59');
+      const matWarmHi  = mkTowerMat('wm', '#dfd6c5', '#c5b8a2', '#3a4654');
+      const matCoolHi  = mkTowerMat('cl', '#d4dbe0', '#b7c1c9', '#314254');
+      const matOchre   = mkTowerMat('oc', '#d9c4a4', '#beaa89', '#3b424d');
+      const matRedBlk  = new THREE.MeshStandardMaterial({
+        map: texRedCampus(), roughness: 0.84, metalness: 0.04, envMapIntensity: 0.14,
+        emissive: srgb('#ffcf80'), emissiveMap: nightMask,
+        emissiveIntensity: isNight ? 0.65 : isEve ? 0.22 : 0
+      });
+      const roofM = mat('#948e84', { r:0.9, evi:0.12 });
+      const tankM = mat('#22272e', { r:0.7, evi:0.18 });
+      const shopMat = new THREE.MeshStandardMaterial({
+        map: texShopStrip(), roughness: 0.82, envMapIntensity: 0.14,
+        emissive: srgb('#ffd88a'), emissiveIntensity: isNight ? 0.35 : isEve ? 0.12 : 0
+      });
+
+      // Helper for lightweight distant buildings (castShadow = false keeps 60fps on Android!)
+      const addTower = (bx, bz, bw, bh, bd, mBase, opts = {}) => {
+        const mm = mBase.clone();
+        if (mm.map) {
+          mm.map = mBase.map.clone();
+          mm.map.repeat.set(Math.max(1, Math.round(bw / 10)), Math.max(1, Math.round(bh / 18)));
+          mm.map.needsUpdate = true;
+        }
+        const m = new THREE.Mesh(G, mm);
+        m.scale.set(bw, bh, bd);
+        m.position.set(bx, bh / 2, bz);
+        out.add(m);
+
+        // Parapet roof slab + stair penthouse + iconic Dhaka black rooftop water tank
+        const cap = new THREE.Mesh(G, roofM);
+        cap.scale.set(bw + 0.5, 0.7, bd + 0.5);
+        cap.position.set(bx, bh + 0.35, bz);
+        out.add(cap);
+
+        const pent = new THREE.Mesh(G, mat('#d5cec0', { r:0.88, evi:0.12 }));
+        pent.scale.set(Math.min(bw * 0.34, 6), 2.6, Math.min(bd * 0.34, 5.5));
+        pent.position.set(bx + bw * 0.14, bh + 1.9, bz - bd * 0.1);
+        out.add(pent);
+
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.78, 1.6, 8), tankM);
+        tank.position.set(bx - bw * 0.2, bh + 1.5, bz + bd * 0.15);
+        out.add(tank);
+
+        if (opts.shop) {
+          const sm = new THREE.Mesh(G, shopMat);
+          sm.scale.set(bw + 0.15, 3.8, bd + 0.15);
+          sm.position.set(bx, 1.9, bz);
+          out.add(sm);
+        }
+      };
+
+      // Lightweight distant canopy tree cluster (no shadow casting or wall collision for speed)
+      const bgTree = (tx, tz, sc = 1) => {
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * sc, 0.38 * sc, 3.2 * sc, 6), mat('#593f2b', { r:0.9, evi:0.08 }));
+        tr.position.set(tx, 1.6 * sc, tz); out.add(tr);
+        const cols = ['#266622', '#2e7829', '#398532', '#21591d'];
+        const c1 = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(2.3 * sc, 0),
+          new THREE.MeshStandardMaterial({ color: srgb(cols[Math.abs(Math.round(tx + tz)) % cols.length]), roughness: 0.9, envMapIntensity: 0.1, flatShading: true })
+        );
+        c1.scale.set(1.25, 0.78, 1.15);
+        c1.position.set(tx, 4.4 * sc, tz);
+        out.add(c1);
+      };
+
+      // ===== 1. OUTSIDE GATE 02: PALASHI-AZIMPUR CITY AVENUE & STREETSCAPE =====
+      // Concrete entry apron connecting Gate 02 (x=70) out to Palashi Road (x=97)
+      const apRoadTex = texCampusRoad().clone(); apRoadTex.repeat.set(5, 3); apRoadTex.needsUpdate = true;
+      const gateApron = new THREE.Mesh(new THREE.PlaneGeometry(28, 13.2), new THREE.MeshStandardMaterial({ map: apRoadTex, roughness: 0.87, envMapIntensity: 0.15 }));
+      gateApron.rotation.x = -Math.PI / 2; gateApron.position.set(84, -0.005, 22); gateApron.receiveShadow = true; out.add(gateApron);
+
+      // North-South Palashi-Azimpur Main City Road right outside Gate 02 (x = 97..113)
+      const cityAsp = texAsphalt().clone(); cityAsp.repeat.set(3, 38); cityAsp.needsUpdate = true;
+      const palashiRoad = new THREE.Mesh(new THREE.PlaneGeometry(16, 290), new THREE.MeshStandardMaterial({ map: cityAsp, roughness: 0.85, envMapIntensity: 0.16 }));
+      palashiRoad.rotation.x = -Math.PI / 2; palashiRoad.position.set(105, -0.007, 24); palashiRoad.receiveShadow = true; out.add(palashiRoad);
+
+      // Center road divider (broken smoothly at Gate 02 entrance & South intersection)
+      for (const [mz, ml] of [[-52, 126], [49, 42], [122, 76]]) {
+        box(105, 0, mz, 0.75, 0.24, ml, '#cfc8ba', 0, out, { evi:0.15 });
+        for (let k = -ml / 2 + 2; k < ml / 2 - 2; k += 6) {
+          box(105, 0.02, mz + k, 0.78, 0.23, 2.5, '#2b3038', 0, out, { evi:0.16 });
+        }
+      }
+      // Sidewalks flanking Palashi Road
+      const cSwTex = texConcrete().clone(); cSwTex.repeat.set(2, 46); cSwTex.needsUpdate = true;
+      const cSwM = new THREE.MeshStandardMaterial({ map: cSwTex, roughness: 0.88, envMapIntensity: 0.15 });
+      for (const [sx, sz, sl] of [[95.8, -50, 132], [95.8, 96, 132], [114.6, 24, 290]]) {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(3.2, sl), cSwM);
+        sw.rotation.x = -Math.PI / 2; sw.position.set(sx, 0.002, sz); out.add(sw);
+      }
+
+      // Palashi-Azimpur streetlamps & Dhaka overhead electric poles + sagging cables
+      const wireMat = new THREE.LineBasicMaterial({ color: srgb('#262c34') });
+      const poleZs = [-60, -30, 0, 34, 64, 94];
+      poleZs.forEach((pz, idx) => {
+        streetLamp(96.4, pz, Math.PI / 2);
+        streetLamp(113.6, pz + 12, -Math.PI / 2);
+        // Utility pole on outer edge of Palashi Road
+        const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 7.6, 8), mat('#555d69', { m:0.35, r:0.5, evi:0.25 }));
+        pl.position.set(115.6, 3.8, pz); out.add(pl);
+        box(115.6, 7.1, pz, 1.35, 0.1, 0.1, '#48505c', 0, out, { evi:0.22 });
+        if (idx > 0) {
+          for (const ox of [-0.5, 0.5]) {
+            const pts = [];
+            for (let s = 0; s <= 8; s++) {
+              const t = s / 8;
+              pts.push(new THREE.Vector3(115.6 + ox, 7.1 - Math.sin(t * Math.PI) * 0.75, poleZs[idx - 1] + t * (pz - poleZs[idx - 1])));
+            }
+            out.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+          }
+        }
+      });
+
+      // Classic Palashi Roadside Tong (Tea & Snacks Stall) + Rickshaw Stand right outside Gate 02
+      const tongX = 83, tongZ = 31.2;
+      box(tongX, 0, tongZ, 4.2, 2.4, 2.4, '#3e4c5e', 0, out, { r:0.75, evi:0.18 });
+      box(tongX, 0.9, tongZ - 1.25, 3.8, 0.12, 0.6, '#b57b42', 0, out, { evi:0.12 }); // Counter shelf
+      box(tongX, 2.4, tongZ - 0.35, 4.8, 0.14, 3.4, '#7d3428', 0, out, { r:0.7, evi:0.2 }); // Tin awning
+      box(tongX - 1.6, 0, tongZ - 2.3, 1.5, 0.44, 0.42, '#96582c', 0, out, { evi:0.12 }); // Tea bench
+      box(tongX + 1.4, 0, tongZ - 2.3, 1.5, 0.44, 0.42, '#96582c', 0, out, { evi:0.12 });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: srgb('#ffe499') }));
+      bulb.position.set(tongX, 2.25, tongZ - 1.4); out.add(bulb);
+      sign('PALASHI TEA STALL', tongX, 2.65, tongZ - 2.02, 3.4, Math.PI, '#1f364d');
+
+      // Parked colorful Dhaka Rickshaws & a waiting Green CNG right outside Gate 02
+      rickshaw(92.4, 14.0, -Math.PI * 0.85, '#c42736');
+      rickshaw(88.2, 13.8, -Math.PI * 0.92, '#1f7a5c');
+      rickshaw(92.2, 30.0, Math.PI * 0.82, '#d4821c');
+      cngAuto(92.6, 34.4, Math.PI / 2);
+
+      // Lush roadside trees outside Gate 02 along the perimeter wall & Palashi avenue
+      for (const [tx, tz, sc] of [
+        [78, 12.2, 1.15], [86, 11.4, 1.2], [77, 34.2, 1.15], [88, 38.5, 1.25],
+        [78, 48, 1.2], [86, 56, 1.2], [79, 4, 1.15], [88, -6, 1.2],
+        [118, 8, 1.1], [118, 36, 1.15], [118, 62, 1.1]
+      ]) bgTree(tx, tz, sc);
+
+      // ===== 2. EAST SKYLINE (Across Palashi Road — Shops, BUET Main Campus & Dhaka Blocks) =====
+      // Mid-rise Palashi streetfront buildings with Dhaka shopfronts directly facing Gate 02
+      addTower(128, 22, 18, 18, 16, matWarmHi, { shop: 1 });
+      addTower(128, -2, 16, 22, 18, matWhiteHi, { shop: 1 });
+      addTower(128, 46, 18, 19, 18, matOchre,   { shop: 1 });
+      addTower(128, -28, 16, 20, 18, matRedBlk, { shop: 1 });
+      addTower(128, -56, 18, 24, 20, matCoolHi, { shop: 1 });
+      addTower(128, 74, 18, 26, 20, matWhiteHi, { shop: 1 });
+      // Taller residential high-rises rising behind the Palashi streetfront
+      addTower(158, 10, 20, 44, 18, matWhiteHi);
+      addTower(160, 40, 22, 50, 18, matCoolHi);
+      addTower(156, -24, 20, 38, 18, matWarmHi);
+      addTower(158, 72, 22, 48, 20, matWhiteHi);
+      addTower(156, -60, 22, 42, 20, matWhiteHi);
+
+      // ===== 3. SOUTH SKYLINE (Iconic White Azimpur Govt Quarter Towers & Red-Brick Block from Video!) =====
+      // Dense Dhaka green tree belt framing the south campus wall & Azimpur Road
+      for (let tx = -60; tx <= 90; tx += 11) {
+        bgTree(tx + (tx % 3), 66.8, 1.1 + (Math.abs(tx) % 4) * 0.08);
+        bgTree(tx + 5, 83.2, 1.2 + (Math.abs(tx) % 3) * 0.1);
+      }
+      // Distinctive neighboring red-brick & cream BUET/campus block seen in video (00:11–00:15)
+      addTower(-26, 94, 26, 23, 16, matRedBlk);
+      addTower(42, 94, 20, 18, 14, matWarmHi);
+
+      // Cluster of iconic tall white/off-white Azimpur Government Quarter apartment towers (14–20 stories)
+      const azimpur = [
+        [-68, 114, 22, 44, 16, matWhiteHi],
+        [-38, 122, 24, 54, 18, matWhiteHi],
+        [-8,  112, 22, 48, 16, matCoolHi],
+        [20,  118, 24, 58, 18, matWhiteHi],
+        [52,  114, 22, 50, 16, matWhiteHi],
+        [84,  118, 24, 56, 18, matWarmHi],
+        [118, 112, 22, 46, 16, matWhiteHi],
+        [-52, 152, 26, 60, 18, matCoolHi],
+        [-14, 156, 26, 62, 18, matWhiteHi],
+        [32,  154, 26, 64, 18, matWhiteHi],
+        [76,  152, 24, 58, 18, matCoolHi],
+        [124, 150, 26, 54, 18, matWhiteHi]
+      ];
+      azimpur.forEach(([bx, bz, bw, bh, bd, bm]) => addTower(bx, bz, bw, bh, bd, bm));
+
+      // ===== 4. WEST SKYLINE (Lalbagh / West Palashi Neighborhood behind West Boundary Wall) =====
+      for (let tz = -26; tz <= 72; tz += 12) bgTree(-48 - (Math.abs(tz) % 4), tz, 1.15);
+      const westBlocks = [
+        [-68, 10, 18, 26, 18, matWarmHi],
+        [-68, 36, 18, 30, 18, matWhiteHi],
+        [-68, 62, 20, 24, 18, matOchre],
+        [-70, -18, 18, 22, 18, matRedBlk],
+        [-98, -4, 22, 42, 18, matWhiteHi],
+        [-100, 32, 22, 48, 18, matCoolHi],
+        [-98, 68, 22, 44, 18, matWhiteHi],
+        [-102, 104, 24, 52, 18, matWarmHi],
+        [-128, 16, 24, 54, 20, matWhiteHi],
+        [-128, 56, 24, 50, 20, matCoolHi]
+      ];
+      westBlocks.forEach(([bx, bz, bw, bh, bd, bm]) => addTower(bx, bz, bw, bh, bd, bm));
+
+      // ===== 5. NORTH SKYLINE (Behind Cafeteria Courtyard — BUET Halls & Nilkhet/New Market) =====
+      for (let tx = -54; tx <= 74; tx += 12) bgTree(tx, -45 - (Math.abs(tx) % 5), 1.15);
+      const northBlocks = [
+        [-42, -68, 24, 22, 15, matRedBlk],
+        [0,   -72, 26, 24, 16, matWarmHi],
+        [44,  -68, 24, 22, 15, matRedBlk],
+        [-72, -98, 24, 42, 18, matWhiteHi],
+        [-24, -104, 26, 48, 18, matCoolHi],
+        [24,  -102, 24, 52, 18, matWhiteHi],
+        [72,  -98, 24, 44, 18, matWarmHi]
+      ];
+      northBlocks.forEach(([bx, bz, bw, bh, bd, bm]) => addTower(bx, bz, bw, bh, bd, bm));
+    }
+
     function campus() {
       // Main BUET West Palashi concrete campus driveway (authentic university lane, no city highway stripes/zebra crossings)
       const laneTex = texCampusRoad().clone(); laneTex.repeat.set(22, 1.4); laneTex.needsUpdate = true;
@@ -1888,10 +2273,10 @@
       const road = new THREE.Mesh(new THREE.PlaneGeometry(144, 6.8), laneMat);
       road.rotation.x = -Math.PI / 2; road.position.set(36, -0.006, 22); road.receiveShadow = true; out.add(road);
 
-      // Iconic weathered BUET street Alpona painted directly on the concrete campus road inside Gate 02
+      // Iconic vibrant BUET ECE street Alpona painted directly on the concrete campus road inside Gate 02
       const alp = new THREE.Mesh(
-        new THREE.PlaneGeometry(42, 5.4),
-        new THREE.MeshStandardMaterial({ map: texAlpona(), transparent: true, roughness: 0.88, metalness: 0, depthWrite: false, envMapIntensity: 0.12 })
+        new THREE.PlaneGeometry(48, 5.6),
+        new THREE.MeshStandardMaterial({ map: texAlpona(), transparent: true, roughness: 0.86, metalness: 0, depthWrite: false, envMapIntensity: 0.12 })
       );
       alp.rotation.x = -Math.PI / 2; alp.position.set(40, -0.001, 22); alp.receiveShadow = true; out.add(alp);
 
@@ -2057,6 +2442,9 @@
       wl(-L, -L, 1.5, 63.5);
       wl(-L, -38.8, 1.5, 1.5);
       wl(38.8, 70, 1.5, 1.5);
+
+      // Full 360° surrounding Dhaka city, Azimpur towers & Palashi streetscape outside Gate 02
+      dhakaCity();
     }
 
     // Build a transparent deep-burgundy cutout BUET emblem (no white circle/box behind the gear)
@@ -2406,10 +2794,10 @@
           box(0, fy, -17.25, 74, 1.25, 0.25, ribMat);
         }
 
-        // Ground lawn
-        const grassTex = texGrass().clone(); grassTex.repeat.set(36, 32); grassTex.needsUpdate = true;
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(340, 300), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0, envMapIntensity: 0.1 }));
-        ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 30); ground.receiveShadow = true; out.add(ground);
+        // Ground lawn (extended seamlessly beneath the 360° surrounding Dhaka city skyline)
+        const grassTex = texGrass().clone(); grassTex.repeat.set(62, 58); grassTex.needsUpdate = true;
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(580, 540), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0, envMapIntensity: 0.1 }));
+        ground.rotation.x = -Math.PI / 2; ground.position.set(25, -0.02, 25); ground.receiveShadow = true; out.add(ground);
 
         // ===== AUTHENTIC BUET ECE BHABAN FRONT SILHOUETTE (image_485f90.png) =====
         const FLOORS = 10, FH = 3.05, TOTAL_H = 3.8 + FLOORS * FH;
@@ -2599,13 +2987,22 @@
 
       if (fl === 1) {
         cur = out; campus();
-        const distRoad = new THREE.Mesh(new THREE.PlaneGeometry(120, 8), new THREE.MeshStandardMaterial({ map: texAsphalt().clone(), roughness: 0.88, envMapIntensity: 0.16 }));
-        distRoad.rotation.x = -Math.PI / 2; distRoad.position.set(0, -0.01, 76); out.add(distRoad);
+        const distRoad = new THREE.Mesh(new THREE.PlaneGeometry(236, 8), new THREE.MeshStandardMaterial({ map: texAsphalt().clone(), roughness: 0.88, envMapIntensity: 0.16 }));
+        distRoad.rotation.x = -Math.PI / 2; distRoad.position.set(4, -0.01, 76); out.add(distRoad);
         const cars = ['#e4eaf0', '#2e5585', '#b03438'];
         for (let i = 0; i < 3; i++) {
           const car = sedan(i * 30 - 30, 74 + (i % 2) * 4, cars[i], 0, true);
-          npcs.push({ g: car, legs: [], x1: -55, x2: 55, v: 7 + i, car: 1 });
+          npcs.push({ g: car, legs: [], x1: -55, x2: 88, v: 7 + i, car: 1 });
         }
+        // Live Dhaka traffic cruising North-South on Palashi-Azimpur Road outside Gate 02
+        const palTraffic = [
+          [cngAuto(100.8, -50, -Math.PI / 2), -95, 125, 6.2],
+          [sedan(100.8, 35, '#dce3eb', -Math.PI / 2, true), -95, 125, 8.2],
+          [cngAuto(109.2, 70, Math.PI / 2), -95, 125, -6.5],
+          [sedan(109.2, -25, '#2b4f7c', Math.PI / 2, true), -95, 125, -8.5]
+        ];
+        palTraffic.forEach(([g, z1, z2, vel]) => npcs.push({ g, legs: [], x1: z1, x2: z2, v: vel, car: 1, axis: 'z' }));
+
         // Students strolling along the campus footpath & alpona driveway inside Gate 02
         const walkZ = [13.0, 20.4, 23.4, 26.2];
         for (let i = 0; i < 8; i++) walker(-8, 60, walkZ[i % 4], i, 0.65 + (i % 3) * 0.28);
@@ -3216,7 +3613,7 @@
       if (outside) {
         scene.background.copy(srgb(P.fog));
         scene.fog.color.copy(srgb(P.fog));
-        scene.fog.near = 110; scene.fog.far = 420;
+        scene.fog.near = 135; scene.fog.far = 470;
         hemi.color.copy(srgb(P.hSky)); hemi.groundColor.copy(srgb(P.hGnd)); hemi.intensity = P.hInt;
         sun.color.copy(srgb(P.sun)); sun.intensity = P.sInt;
         ren.toneMappingExposure = P.exp;
@@ -3262,16 +3659,25 @@
 
       const tNow = performance.now();
       for (const n of npcs) {
-        n.g.position.x += n.v * dt;
-        if (n.g.position.x > n.x2 || n.g.position.x < n.x1) {
-          n.v *= -1;
-          n.g.position.x = Math.max(n.x1, Math.min(n.x2, n.g.position.x));
-        }
-        if (n.car) {
-          n.g.rotation.y = n.v > 0 ? 0 : Math.PI;
+        if (n.axis === 'z') {
+          n.g.position.z += n.v * dt;
+          if (n.g.position.z > n.x2 || n.g.position.z < n.x1) {
+            n.v *= -1;
+            n.g.position.z = Math.max(n.x1, Math.min(n.x2, n.g.position.z));
+          }
+          n.g.rotation.y = n.v > 0 ? -Math.PI / 2 : Math.PI / 2;
         } else {
-          n.g.rotation.y = n.v > 0 ? Math.PI / 2 : -Math.PI / 2;
-          n.legs.forEach((l, i) => l.rotation.x = Math.sin(tNow / 160) * 0.5 * (i ? 1 : -1));
+          n.g.position.x += n.v * dt;
+          if (n.g.position.x > n.x2 || n.g.position.x < n.x1) {
+            n.v *= -1;
+            n.g.position.x = Math.max(n.x1, Math.min(n.x2, n.g.position.x));
+          }
+          if (n.car) {
+            n.g.rotation.y = n.v > 0 ? 0 : Math.PI;
+          } else {
+            n.g.rotation.y = n.v > 0 ? Math.PI / 2 : -Math.PI / 2;
+            n.legs.forEach((l, i) => l.rotation.x = Math.sin(tNow / 160) * 0.5 * (i ? 1 : -1));
+          }
         }
       }
 
