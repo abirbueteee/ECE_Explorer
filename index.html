@@ -3311,6 +3311,8 @@
     if (facebookTouchFallback) {
       cv.style.touchAction = 'none';
       joy.style.touchAction = 'none';
+      document.documentElement.style.touchAction = 'none';
+      document.body.style.touchAction = 'none';
 
       // Track each physical finger independently. The joystick finger and the
       // camera-look finger must never clear one another's state.
@@ -3324,10 +3326,9 @@
       const fbIsJoyTouch = (t, target) => {
         const r = joy.getBoundingClientRect();
         if (target === joy || (target && joy.contains(target))) return true;
-        // Slightly enlarge the touch hit area, especially below the visible
-        // circle, without moving the visible joystick away from the thumb.
-        return t.clientX >= r.left - 14 && t.clientX <= r.right + 14 &&
-               t.clientY >= r.top - 12 && t.clientY <= r.bottom + 24;
+        // Larger forgiving hit area around the joystick for FB Lite WebView
+        return t.clientX >= r.left - 22 && t.clientX <= r.right + 22 &&
+               t.clientY >= r.top - 18 && t.clientY <= r.bottom + 36;
       };
 
       const fbIsLookSurface = target => {
@@ -3378,6 +3379,8 @@
 
       const fbReconcileTouches = activeList => {
         const active = fbTouchList(activeList);
+        // Ignore empty/malformed touch lists during active move on FB Lite 544
+        if (!active.length && (jid !== null || fbLookTouches.size > 0)) return;
         const activeIds = new Set(active.map(t => t.identifier));
 
         for (const id of fbTouchRoles.keys()) {
@@ -3393,7 +3396,6 @@
       };
 
       document.addEventListener('touchstart', e => {
-        fbReconcileTouches(e.touches);
         let handled = false;
 
         for (const t of fbTouchList(e.changedTouches)) {
@@ -3409,7 +3411,7 @@
           }
         }
 
-        if (handled) e.preventDefault();
+        if (handled) { e.preventDefault(); e.stopPropagation(); }
       }, { capture: true, passive: false });
 
       document.addEventListener('touchmove', e => {
@@ -3431,8 +3433,7 @@
           }
         }
 
-        fbReconcileTouches(e.touches);
-        if (handled) e.preventDefault();
+        if (handled) { e.preventDefault(); e.stopPropagation(); }
       }, { capture: true, passive: false });
 
       const fbEndTouches = e => {
@@ -3440,8 +3441,8 @@
 
         for (const t of fbTouchList(e.changedTouches)) {
           const id = t.identifier;
-          // Ignore a spurious cancel if Facebook still reports this finger active.
-          if (stillActive.has(id)) continue;
+          // Ignore spurious cancel if FB Lite still reports this finger active
+          if (e.type === 'touchcancel' && stillActive.has(id)) continue;
 
           if (id === jid) { jend(id); fbJoyOrigin = null; }
           fbLookTouches.delete(id);
