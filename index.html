@@ -531,7 +531,16 @@
     }
   }
 
-  /* Facebook Lite on the tested Android 11 devices: simple, robust touch controls. */
+  /* Facebook Lite compatibility: prevent the WebView from stealing camera swipes
+     for page gestures when the player starts a drag outside a button. */
+  body.fb-lite-compat,
+  body.fb-lite-compat * {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Simple movement controls remain independently touchable above the view. */
   #fbLiteControls, #fbLiteHint { display: none; }
   #fbLiteControls {
     position: fixed;
@@ -3406,14 +3415,17 @@
 
     let drag = null;
     const cv = ren.domElement;
+    const applyLookDelta = (dx, dy, lite = false) => {
+      // Lite camera input is updated from its own Touch-ID state below;
+      // standard camera input continues to use the original Pointer Events path.
+      const lookGain = lite ? 0.009 : 0.006;
+      const pitchGain = lite ? 0.0052 : 0.0042;
+      yaw -= dx * lookGain;
+      pitch = Math.max(-0.62, Math.min(0.88, pitch + dy * pitchGain));
+    };
     const moveLook = (clientX, clientY) => {
       if (!drag) return;
-      // Slightly higher sensitivity in Simple Controls so a normal swipe
-      // gives a useful camera turn on small screens without changing standard mode.
-      const lookGain = drag.lite ? 0.009 : 0.006;
-      const pitchGain = drag.lite ? 0.0052 : 0.0042;
-      yaw -= (clientX - drag.x) * lookGain;
-      pitch = Math.max(-0.62, Math.min(0.88, pitch + (clientY - drag.y) * pitchGain));
+      applyLookDelta(clientX - drag.x, clientY - drag.y, !!drag.lite);
       drag.x = clientX; drag.y = clientY;
     };
 
@@ -3422,7 +3434,10 @@
     const liteRoleByTouch = new Map();
     const liteTouchIdsByKey = new Map();
     let liteCameraTouchId = null;
-    const cameraBlockedSelector = '#fbLiteControls, #joy, #run, #jump, #act, #menu-wrap, #where, #quest, #hud, #intro, #pop, #dirm, #front-view, #cap, button, a, input, select, textarea';
+    let liteCameraTrack = null;
+    // Block only actual controls, not their large parent containers or passive HUD labels.
+    // This lets a player start a camera swipe in empty gaps around the D-pad and HUD.
+    const cameraBlockedSelector = '#fbLiteControls [data-fb-key], #joy, #run, #jump, #act, #menu-btn, #menu-drawer, #quest, #intro, #pop, #dirm, #cap, button, a, input, select, textarea, [role=\"button\"]';
     const touchArray = list => Array.from(list || []);
 
     const pressLiteMoveKey = (id, button, key) => {
@@ -3446,7 +3461,7 @@
         if (role.button && !liteTouchIdsByKey.has(role.key)) role.button.classList.remove('active');
       } else if (role.type === 'look' && liteCameraTouchId === id) {
         liteCameraTouchId = null;
-        if (drag && drag.source === 'touch' && drag.id === id) drag = null;
+        if (liteCameraTrack && liteCameraTrack.id === id) liteCameraTrack = null;
       }
       liteRoleByTouch.delete(id);
     };
@@ -3454,6 +3469,7 @@
       for (const id of Array.from(liteRoleByTouch.keys())) releaseLiteTouch(id);
       for (const key of ['w','a','s','d']) K[key] = false;
       liteCameraTouchId = null;
+      liteCameraTrack = null;
       drag = null;
     };
 
@@ -3478,7 +3494,9 @@
       let handled = false;
       for (const t of touchArray(e.changedTouches)) {
         if (liteRoleByTouch.has(t.identifier)) continue;
-        const target = t.target || e.target;
+        // Touch.target can be stale/inconsistent in older embedded WebViews.
+        // Resolve the actual element under the finger at touchstart instead.
+        const target = document.elementFromPoint(t.clientX, t.clientY) || t.target || e.target;
         const button = target && target.closest ? target.closest('#fbLiteControls [data-fb-key]') : null;
         if (button) {
           const key = button.getAttribute('data-fb-key');
@@ -3490,13 +3508,14 @@
           continue;
         }
         const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
-        // One independent camera finger can swipe anywhere in the unobstructed 3D view,
-        // whether the character is moving or completely stationary.
-        if (!blocked && liteCameraTouchId === null && !drag) {
+        // Keep Lite camera state independent of the standard-mode `drag` variable.
+        // A camera swipe may begin on any non-control part of the game view, including
+        // passive status/HUD overlays and empty gaps inside the D-pad container.
+        if (!blocked && liteCameraTouchId === null) {
           audio();
           liteCameraTouchId = t.identifier;
+          liteCameraTrack = { id:t.identifier, x:t.clientX, y:t.clientY };
           liteRoleByTouch.set(t.identifier, { type:'look' });
-          drag = { source:'touch', id:t.identifier, lite:true, x:t.clientX, y:t.clientY };
           handled = true;
         }
       }
@@ -3510,8 +3529,10 @@
         const role = liteRoleByTouch.get(t.identifier);
         if (!role) continue;
         handled = true;
-        if (role.type === 'look' && liteCameraTouchId === t.identifier && drag && drag.source === 'touch' && drag.id === t.identifier) {
-          moveLook(t.clientX, t.clientY);
+        if (role.type === 'look' && liteCameraTouchId === t.identifier && liteCameraTrack && liteCameraTrack.id === t.identifier) {
+          applyLookDelta(t.clientX - liteCameraTrack.x, t.clientY - liteCameraTrack.y, true);
+          liteCameraTrack.x = t.clientX;
+          liteCameraTrack.y = t.clientY;
         }
       }
       if (handled && e.cancelable) e.preventDefault();
@@ -3533,9 +3554,8 @@
     window.addEventListener('blur', clearLiteTouches);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearLiteTouches(); });
 
-    // IMPORTANT: no compatibility-mode camera Pointer Event handlers here.
-    // Synthesized pointer events are still used by the standard mode below, but never
-    // compete with Touch Events while Simple Controls are enabled.
+    // Compatibility-mode camera tracking above is fully independent from the standard
+    // Pointer Events `drag` state. Synthesized pointer events remain ignored in Lite mode.
 
     // Preserve the original Pointer Events controls in standard mode.
     cv.addEventListener('pointerdown', e => {
