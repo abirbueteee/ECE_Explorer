@@ -3277,23 +3277,18 @@
     window.addEventListener('keyup', e => { const k = keyName(e); K[alias[k] || k] = 0; });
     window.addEventListener('blur', () => K = {});
 
+    // Facebook's Android in-app WebView can mishandle simultaneous Pointer Events.
+    // Use Touch Events there only; keep the existing Pointer Events path everywhere else.
+    const facebookTouchFallback = isMobile && /FBAN|FBAV|FB_IAB|FB4A|FBIOS|FBSS/i.test(navigator.userAgent);
     let drag = null;
     const cv = ren.domElement;
-    cv.addEventListener('pointerdown', e => {
-      audio();
-      if (drag !== null) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    cv.addEventListener('pointermove', e => {
-      if (!drag || e.pointerId !== drag.id) return;
-      yaw -= (e.clientX - drag.x) * 0.006;
-      pitch = Math.max(-0.62, Math.min(0.88, pitch + (e.clientY - drag.y) * 0.0042));
-      drag.x = e.clientX; drag.y = e.clientY;
-    });
-    const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
-    cv.addEventListener('pointerup', endDrag);
-    cv.addEventListener('pointercancel', endDrag);
+    const moveLook = (clientX, clientY) => {
+      if (!drag) return;
+      yaw -= (clientX - drag.x) * 0.006;
+      pitch = Math.max(-0.62, Math.min(0.88, pitch + (clientY - drag.y) * 0.0042));
+      drag.x = clientX; drag.y = clientY;
+    };
+    const endLook = id => { if (drag && id === drag.id) drag = null; };
 
     const J = { x:0, y:0 }, joy = $('joy'), knob = $('knob');
     let jid = null;
@@ -3305,26 +3300,89 @@
       J.x = rx / len; J.y = ry / len;
       knob.style.transform = `translate(${J.x * (r.width * 0.28)}px,${J.y * (r.height * 0.28)}px)`;
     }
-    const jend = e => {
-      if (e && jid !== null && e.pointerId !== jid) return;
+    const jend = id => {
+      if (id !== null && jid !== null && id !== jid) return;
       jid = null; J.x = J.y = 0; knob.style.transform = ''; joy.classList.remove('active');
     };
-    joy.addEventListener('pointerdown', e => {
-      e.stopPropagation(); audio();
-      if (jid !== null) return;
-      jid = e.pointerId; joy.classList.add('active');
-      try { joy.setPointerCapture(jid); } catch (err) {}
-      jmove(e);
-    });
-    joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
-    joy.addEventListener('pointerup', jend);
-    joy.addEventListener('pointercancel', jend);
+
+    if (facebookTouchFallback) {
+      cv.style.touchAction = 'none';
+      joy.style.touchAction = 'none';
+      cv.addEventListener('touchstart', e => {
+        e.preventDefault();
+        audio();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (drag === null) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
+        }
+      }, { passive: false });
+      cv.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (drag && t.identifier === drag.id) moveLook(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+      const endLookTouch = e => {
+        for (let i = 0; i < e.changedTouches.length; i++) endLook(e.changedTouches[i].identifier);
+      };
+      cv.addEventListener('touchend', endLookTouch);
+      cv.addEventListener('touchcancel', endLookTouch);
+
+      joy.addEventListener('touchstart', e => {
+        e.preventDefault(); e.stopPropagation(); audio();
+        if (jid !== null || !e.changedTouches.length) return;
+        const t = e.changedTouches[0];
+        jid = t.identifier; joy.classList.add('active'); jmove(t);
+      }, { passive: false });
+      joy.addEventListener('touchmove', e => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === jid) jmove(t);
+        }
+      }, { passive: false });
+      const endJoyTouch = e => {
+        for (let i = 0; i < e.changedTouches.length; i++) jend(e.changedTouches[i].identifier);
+      };
+      joy.addEventListener('touchend', endJoyTouch);
+      joy.addEventListener('touchcancel', endJoyTouch);
+    } else {
+      cv.addEventListener('pointerdown', e => {
+        audio();
+        if (drag !== null) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      cv.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        moveLook(e.clientX, e.clientY);
+      });
+      const endDrag = e => endLook(e.pointerId);
+      cv.addEventListener('pointerup', endDrag);
+      cv.addEventListener('pointercancel', endDrag);
+
+      joy.addEventListener('pointerdown', e => {
+        e.stopPropagation(); audio();
+        if (jid !== null) return;
+        jid = e.pointerId; joy.classList.add('active');
+        try { joy.setPointerCapture(jid); } catch (err) {}
+        jmove(e);
+      });
+      joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
+      joy.addEventListener('pointerup', e => jend(e.pointerId));
+      joy.addEventListener('pointercancel', e => jend(e.pointerId));
+    }
 
     let run = false;
     const setRun = v => { run = v; $('run').classList.toggle('on', run); };
     $('run').onclick = e => { e.stopPropagation(); audio(); setRun(!run); };
     const jump = () => { if (!jy && !ride) { vy = 5.2; tone(280, 0.2, 0.08, 'square'); } };
-    $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); audio(); jump(); });
+    if (facebookTouchFallback) {
+      $('jump').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio(); jump(); }, { passive: false });
+    } else {
+      $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); audio(); jump(); });
+    }
 
     // ===== Cinematic Front View & Intro Sweep =====
     let cine = 0, pxPrev = 86;
