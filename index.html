@@ -34,6 +34,8 @@
     height: 100%;
     height: 100dvh;
     overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
     background: #0d131c;
     color: var(--ink);
     font: 500 13px/1.35 'Space Grotesk', 'Noto Sans Bengali', system-ui, sans-serif;
@@ -3277,9 +3279,9 @@
     window.addEventListener('keyup', e => { const k = keyName(e); K[alias[k] || k] = 0; });
     window.addEventListener('blur', () => K = {});
 
-    // Facebook's Android in-app WebView can mishandle simultaneous Pointer Events.
-    // Use Touch Events there only; keep the existing Pointer Events path everywhere else.
-    const facebookTouchFallback = isMobile && /FBAN|FBAV|FB_IAB|FB4A|FBIOS|FBSS/i.test(navigator.userAgent);
+    // Facebook & Facebook Lite Android in-app WebViews can mishandle simultaneous Pointer Events.
+    // Use Touch Events on all Facebook/Lite/Android WebView variants; keep Pointer Events elsewhere.
+    const facebookTouchFallback = isMobile && /FBAN|FBAV|FB_IAB|FB4A|FBIOS|FBSS|FBLite|FB_Lite|Instagram|Messenger|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
     if (facebookTouchFallback) document.body.classList.add('facebook-inapp');
     let drag = null;
     const cv = ren.domElement;
@@ -3354,7 +3356,8 @@
           x: r.left + r.width / 2,
           y: r.top + r.height / 2,
           halfW: Math.max(1, r.width / 2),
-          halfH: Math.max(1, r.height / 2)
+          halfH: Math.max(1, r.height / 2),
+          knobMax: r.width * 0.28
         };
         jid = t.identifier;
         fbTouchRoles.set(t.identifier, 'joy');
@@ -3370,8 +3373,7 @@
         if (len > 1) { nx /= len; ny /= len; }
         J.x = fbClamp(nx);
         J.y = fbClamp(ny);
-        const r = joy.getBoundingClientRect();
-        knob.style.transform = `translate(${J.x * (r.width * 0.28)}px,${J.y * (r.height * 0.28)}px)`;
+        knob.style.transform = `translate(${J.x * fbJoyOrigin.knobMax}px,${J.y * fbJoyOrigin.knobMax}px)`;
       };
 
       const fbReconcileTouches = activeList => {
@@ -3385,7 +3387,7 @@
           if (!activeIds.has(id)) fbLookTouches.delete(id);
         }
 
-        if (jid !== null && !activeIds.has(jid)) jend(jid);
+        if (jid !== null && !activeIds.has(jid)) { jend(jid); fbJoyOrigin = null; }
         if (drag && !activeIds.has(drag.id)) drag = null;
         fbSelectLookFinger(active);
       };
@@ -3441,7 +3443,7 @@
           // Ignore a spurious cancel if Facebook still reports this finger active.
           if (stillActive.has(id)) continue;
 
-          if (id === jid) jend(id);
+          if (id === jid) { jend(id); fbJoyOrigin = null; }
           fbLookTouches.delete(id);
           fbTouchRoles.delete(id);
           if (drag && drag.id === id) drag = null;
