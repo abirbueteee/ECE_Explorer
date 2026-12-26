@@ -259,8 +259,6 @@
     transition: opacity 0.15s;
   }
   #joy.active { opacity: 1; border-color: var(--brass); }
-  /* Keep extra downward drag room above the bottom browser/system gesture area in Facebook WebView. */
-  body.facebook-inapp #joy { bottom: calc(84px + var(--safe-b)); }
   #knob {
     position: absolute;
     left: 50%;
@@ -3312,39 +3310,62 @@
       cv.style.touchAction = 'none';
       joy.style.touchAction = 'none';
 
-      // Keep a separate identity for each finger. Facebook's WebView may dispatch
-      // touchend/touchcancel differently from Chrome when one of two fingers lifts.
+      // Track each physical finger independently. The joystick finger and the
+      // camera-look finger must never clear one another's state.
       const fbTouchRoles = new Map();
+      const fbLookTouches = new Map();
       let fbJoyOrigin = null;
       const fbClamp = v => Math.max(-1, Math.min(1, v));
       const fbTouchList = list => Array.from(list || []);
+      const fbIds = list => new Set(fbTouchList(list).map(t => t.identifier));
+
       const fbIsJoyTouch = (t, target) => {
-        if (target === joy || (target && joy.contains(target))) return true;
         const r = joy.getBoundingClientRect();
-        return t.clientX >= r.left && t.clientX <= r.right &&
-               t.clientY >= r.top && t.clientY <= r.bottom;
+        if (target === joy || (target && joy.contains(target))) return true;
+        // Slightly enlarge the touch hit area, especially below the visible
+        // circle, without moving the visible joystick away from the thumb.
+        return t.clientX >= r.left - 14 && t.clientX <= r.right + 14 &&
+               t.clientY >= r.top - 12 && t.clientY <= r.bottom + 24;
       };
+
       const fbIsLookSurface = target => {
-        if (target === cv) return true;
-        if (!target || !target.closest) return false;
-        // Do not steal taps from the game's buttons, dialogs, or intro screen.
-        return !!target.closest('canvas') && target.closest('canvas') === cv;
+        if (!target) return false;
+        const blocked = target.closest && target.closest(
+          '#joy, #jump, #run, #act, #menu-wrap, #menu-drawer, #intro, #pop, #dirm, #hud, #where, #quest, #front-view, #cap, button, a, input, select, textarea'
+        );
+        return !blocked;
       };
+
+      const fbSelectLookFinger = activeList => {
+        if (drag && fbLookTouches.has(drag.id)) return;
+        drag = null;
+        const active = fbTouchList(activeList);
+        for (const [id, pos] of fbLookTouches.entries()) {
+          if (active.some(t => t.identifier === id)) {
+            drag = { id, x: pos.x, y: pos.y };
+            return;
+          }
+        }
+      };
+
       const fbStartJoy = t => {
         const r = joy.getBoundingClientRect();
-        fbJoyOrigin = { x: r.left + r.width / 2, y: r.top + r.height / 2,
-                        halfW: Math.max(1, r.width / 2), halfH: Math.max(1, r.height / 2) };
+        fbJoyOrigin = {
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+          halfW: Math.max(1, r.width / 2),
+          halfH: Math.max(1, r.height / 2)
+        };
         jid = t.identifier;
         fbTouchRoles.set(t.identifier, 'joy');
         joy.classList.add('active');
         fbMoveJoy(t);
       };
+
       const fbMoveJoy = t => {
         if (jid === null || t.identifier !== jid || !fbJoyOrigin) return;
-        const dx = t.clientX - fbJoyOrigin.x;
-        const dy = t.clientY - fbJoyOrigin.y;
-        let nx = dx / fbJoyOrigin.halfW;
-        let ny = dy / fbJoyOrigin.halfH;
+        let nx = (t.clientX - fbJoyOrigin.x) / fbJoyOrigin.halfW;
+        let ny = (t.clientY - fbJoyOrigin.y) / fbJoyOrigin.halfH;
         const len = Math.hypot(nx, ny);
         if (len > 1) { nx /= len; ny /= len; }
         J.x = fbClamp(nx);
@@ -3352,67 +3373,83 @@
         const r = joy.getBoundingClientRect();
         knob.style.transform = `translate(${J.x * (r.width * 0.28)}px,${J.y * (r.height * 0.28)}px)`;
       };
+
       const fbReconcileTouches = activeList => {
         const active = fbTouchList(activeList);
         const activeIds = new Set(active.map(t => t.identifier));
+
         for (const id of fbTouchRoles.keys()) {
           if (!activeIds.has(id)) fbTouchRoles.delete(id);
         }
+        for (const id of fbLookTouches.keys()) {
+          if (!activeIds.has(id)) fbLookTouches.delete(id);
+        }
+
         if (jid !== null && !activeIds.has(jid)) jend(jid);
         if (drag && !activeIds.has(drag.id)) drag = null;
-        // Recover camera tracking if the WebView cancelled/re-targeted one finger
-        // while another finger was released, but the camera finger is still down.
-        if (!drag) {
-          const survivor = active.find(t => fbTouchRoles.get(t.identifier) === 'look');
-          if (survivor) drag = { id: survivor.identifier, x: survivor.clientX, y: survivor.clientY };
-        }
+        fbSelectLookFinger(active);
       };
 
       document.addEventListener('touchstart', e => {
         fbReconcileTouches(e.touches);
         let handled = false;
+
         for (const t of fbTouchList(e.changedTouches)) {
           if (fbIsJoyTouch(t, e.target)) {
             if (jid === null) { audio(); fbStartJoy(t); }
             handled = true;
           } else if (fbIsLookSurface(e.target)) {
-            if (!drag) {
-              drag = { id: t.identifier, x: t.clientX, y: t.clientY };
-              fbTouchRoles.set(t.identifier, 'look');
-              audio();
-            }
+            fbLookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+            fbTouchRoles.set(t.identifier, 'look');
+            if (!drag) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
+            audio();
             handled = true;
           }
         }
+
         if (handled) e.preventDefault();
       }, { capture: true, passive: false });
 
       document.addEventListener('touchmove', e => {
         let handled = false;
+
         for (const t of fbTouchList(e.changedTouches)) {
           if (jid !== null && t.identifier === jid) {
-            fbMoveJoy(t); handled = true;
+            fbMoveJoy(t);
+            handled = true;
+            continue;
           }
-          if (drag && t.identifier === drag.id) {
-            moveLook(t.clientX, t.clientY); handled = true;
+
+          if (fbLookTouches.has(t.identifier)) {
+            if (drag && drag.id === t.identifier) {
+              moveLook(t.clientX, t.clientY);
+            }
+            fbLookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+            handled = true;
           }
         }
+
         fbReconcileTouches(e.touches);
         if (handled) e.preventDefault();
       }, { capture: true, passive: false });
 
       const fbEndTouches = e => {
-        const stillActive = new Set(fbTouchList(e.touches).map(t => t.identifier));
+        const stillActive = fbIds(e.touches);
+
         for (const t of fbTouchList(e.changedTouches)) {
           const id = t.identifier;
-          // Only release the matching finger. Some in-app WebViews report a
-          // touchcancel for a second finger while that finger is still active.
-          if (id === jid && !stillActive.has(id)) jend(id);
-          if (drag && id === drag.id && !stillActive.has(id)) endLook(id);
-          if (!stillActive.has(id)) fbTouchRoles.delete(id);
+          // Ignore a spurious cancel if Facebook still reports this finger active.
+          if (stillActive.has(id)) continue;
+
+          if (id === jid) jend(id);
+          fbLookTouches.delete(id);
+          fbTouchRoles.delete(id);
+          if (drag && drag.id === id) drag = null;
         }
+
         fbReconcileTouches(e.touches);
       };
+
       document.addEventListener('touchend', fbEndTouches, { capture: true, passive: false });
       document.addEventListener('touchcancel', fbEndTouches, { capture: true, passive: false });
     } else {
