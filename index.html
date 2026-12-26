@@ -609,6 +609,9 @@
   body.fb-lite-compat #joy { display: none !important; }
   body.fb-lite-compat #fbLiteControls { display: grid; }
   body.fb-lite-compat #fbLiteHint { display: block; }
+  /* Keep the compatibility controls visible once the player enters the campus. */
+  body.fb-lite-compat:not(.live) #fbLiteControls { display: grid !important; }
+  body.fb-lite-compat:not(.live) #fbLiteHint { display: block !important; }
   .live #fbLiteControls, .live #fbLiteHint { display: none !important; }
   .cine #fbLiteControls, .cine #fbLiteHint { visibility: hidden; pointer-events: none; }
   @media (max-height: 520px) {
@@ -726,7 +729,7 @@
     <button type="button" class="fb-lite-key fb-lite-right" data-fb-key="d" aria-label="Move right">▶</button>
     <button type="button" class="fb-lite-key fb-lite-down" data-fb-key="s" aria-label="Move backward">▼</button>
   </div>
-  <div id="fbLiteHint" aria-hidden="true">Hold arrows to move · Drag the right side to look around</div>
+  <div id="fbLiteHint" aria-hidden="true">LITE CONTROLS · Hold arrows to move · Swipe right side to look around</div>
   <button id="run" type="button" aria-label="Toggle run">
     <svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="M9 20l2-5 3 2v4M7 11l4-3 3 2 3-1M10 13l-3 4"/></svg>
     <span>Run</span>
@@ -756,9 +759,15 @@
     const isSmallScreen = () => innerWidth <= 900 || innerHeight <= 520;
     const userAgent = navigator.userAgent || '';
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
-    // Target the tested legacy combination only: Android 11 + Facebook Lite (FBAN/EMA).
-    // Newer Android devices using the same Lite app keep the standard controls.
-    const facebookLiteCompatibilityMode = isMobile && /Android 11/i.test(userAgent) && /FBAN\/EMA/i.test(userAgent);
+    // Facebook Lite does not use one single UA marker on every build.
+    // Common forms are FBAN/EMA and FBPN/com.facebook.lite (sometimes with FBAN/FB4A).
+    const fbAndroidVersion = userAgent.match(/\bAndroid\s+(\d+)/i) || userAgent.match(/\bFBSV\/(\d+)/i);
+    const isAndroid11 = !!(fbAndroidVersion && fbAndroidVersion[1] === '11');
+    const isFacebookLite = /\bFBAN\/EMA\b/i.test(userAgent) || /\bFBPN\/com\.facebook\.lite\b/i.test(userAgent);
+    // Optional explicit override for diagnosis if an app strips its package marker:
+    // append ?litecontrols=1 to the game URL on an Android phone.
+    const forceLiteControls = isMobile && /(?:[?&])litecontrols=1(?:&|$)/i.test(location.search);
+    const facebookLiteCompatibilityMode = isMobile && (forceLiteControls || (isAndroid11 && isFacebookLite));
     let qScale = 1;
 
     // ===== Complete Room Data: CSE (West Wing = 0) & EEE (East Wing = 1) =====
