@@ -520,6 +520,12 @@
     #menu-drawer { width: 184px; padding: 6px; gap: 4px; }
     #menu-drawer button { padding: 7px 9px; font-size: 11.5px; }
   }
+  @media (hover: none) and (pointer: coarse) {
+    *, *::before, *::after {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+  }
 </style>
 </head>
 <body class="live">
@@ -565,10 +571,6 @@
       <button id="rotb" type="button">
         <svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M19 8a8 8 0 0 1 0 8M5 16a8 8 0 0 1 0-8"/></svg>
         <span>Rotate</span>
-      </button>
-      <button id="gfxb" type="button">
-        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        <span>Graphics</span>
       </button>
     </div>
   </div>
@@ -648,11 +650,6 @@
     const isSmallScreen = () => innerWidth <= 900 || innerHeight <= 520;
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     let qScale = 1;
-    // Graphics tiers: high (desktop) / medium (phones) / low (slow phones). 'auto' picks by device; the last start that never finished switches to low.
-    let gfxPref = 'auto', lastBootFailed = false;
-    try { gfxPref = localStorage.eceGfx || 'auto'; lastBootFailed = localStorage.eceBoot === '1'; localStorage.eceBoot = '1'; } catch (e) {}
-    const GFX = gfxPref !== 'auto' ? gfxPref : (isMobile ? (lastBootFailed ? 'low' : 'medium') : 'high');
-    let LOW = GFX === 'low';
 
     // ===== Complete Room Data: CSE (West Wing = 0) & EEE (East Wing = 1) =====
     // Includes exam seating capacities, ALL CSE teaching/research/shared labs, and ALL 34 EEE labs
@@ -903,21 +900,21 @@
     scene.fog = new THREE.Fog(srgb('#d8c2a6'), 110, 420);
 
     const cam = new THREE.PerspectiveCamera(65, 1, 0.1, 520);
-    const ren = new THREE.WebGLRenderer({ antialias: GFX === 'high', powerPreference: 'high-performance' });
-    ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, GFX === 'high' ? 2 : GFX === 'medium' ? 1.25 : 1) * qScale);
+    const ren = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+    ren.setPixelRatio((isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 2)) * qScale);
     ren.outputEncoding = THREE.sRGBEncoding;
     ren.toneMapping = THREE.ACESFilmicToneMapping;
     ren.toneMappingExposure = 0.96;
-    ren.shadowMap.enabled = !LOW;
-    ren.shadowMap.type = GFX === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    if (GFX !== 'high') ren.shadowMap.autoUpdate = false;
+    ren.shadowMap.enabled = !isMobile;
+    ren.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    if (isMobile) ren.shadowMap.autoUpdate = false;
     document.body.appendChild(ren.domElement);
 
     function resize() {
       const vv = window.visualViewport;
       const w = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
       const h = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
-      ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, GFX === 'high' ? 2 : GFX === 'medium' ? 1.25 : 1) * qScale);
+      ren.setPixelRatio((isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 2)) * qScale);
       ren.setSize(w, h, false);
       ren.domElement.style.width = w + 'px';
       ren.domElement.style.height = h + 'px';
@@ -934,7 +931,7 @@
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(srgb('#ffd8a0'), 1.12);
     sun.position.set(52, 42, 46);
-    sun.castShadow = !LOW;
+    sun.castShadow = !isMobile;
     const shSize = isSmallScreen() ? 1024 : 2048;
     sun.shadow.mapSize.set(shSize, shSize);
     {
@@ -1507,7 +1504,7 @@
     const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false, depthWrite: false }));
     sky.renderOrder = -2; scene.add(sky);
 
-    const pmrem = new THREE.PMREMGenerator(ren);
+    const pmrem = !isMobile ? new THREE.PMREMGenerator(ren) : null;
     let envRT = null, skyFor = '';
     function paintSky(t) {
       const P = TOD[t], g = skyC.getContext('2d');
@@ -1534,14 +1531,15 @@
         g.globalAlpha = 1;
       }
       skyT.needsUpdate = true;
-      try {
-        if (LOW) { scene.environment = null; return; }
-        const es = new THREE.Scene();
-        es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 12, 8), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide })));
-        if (envRT) envRT.dispose();
-        envRT = pmrem.fromScene(es, 0.04);
-        scene.environment = envRT.texture;
-      } catch (e) {}
+      if (!isMobile) {
+        try {
+          const es = new THREE.Scene();
+          es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 12, 8), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide })));
+          if (envRT) envRT.dispose();
+          envRT = pmrem.fromScene(es, 0.04);
+          scene.environment = envRT.texture;
+        } catch (e) {}
+      }
     }
 
     // ===== Material Cache & Smart Geometry Builder =====
@@ -2632,7 +2630,7 @@
       }
 
       // Soft corridor overhead fill lights (low intensity to avoid wall blow-out)
-      for (const [fx, fz] of (GFX !== 'high' ? [] : [[0,-8],[-18,-8],[18,-8]])) {
+      for (const [fx, fz] of (isMobile ? [] : [[0,-8],[-18,-8],[18,-8]])) {
         const pl = new THREE.PointLight(srgb('#ffefc7'), 0.14, 18);
         pl.position.set(fx, 3.3, fz); inn.add(pl);
       }
@@ -3091,40 +3089,33 @@
 
     let TG = 0; R.forEach(fl => fl.forEach(w => w.forEach(r => { if (!r.o && r.t !== 'Classroom' && !/Hall/i.test(r.t)) TG++; })));
 
-    const lambCache = new Map();
-    function lowify(rootObj) {   // low tier only: cheaper lighting, same colours and textures
-      rootObj.traverse(o => {
-        if (!o.isMesh) return;
-        const m = o.material;
-        if (Array.isArray(m) || !m.isMeshStandardMaterial) return;
-        let l = lambCache.get(m);
-        if (!l) {
-          l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, vertexColors: m.vertexColors, depthWrite: m.depthWrite });
-          lambCache.set(m, l);
-        }
-        o.material = l;
-      });
-    }
-    function enterLow() {
-      if (LOW) return;
-      LOW = true; sun.castShadow = false; ren.shadowMap.enabled = false; scene.environment = null; lowify(scene);
-      try { localStorage.eceGfx = 'low'; } catch (e) {}
-      say('Low graphics turned on for smoother play (Menu → Graphics to change)');
-    }
     function batch() {
       const dyn = new Set();
       npcs.forEach(n => dyn.add(n.g)); coins.forEach(c => dyn.add(c.m)); lifts.forEach(L => { dyn.add(L.a); dyn.add(L.b); });
       let pls = 0; inn.traverse(o => { if (o.isPointLight) pls++; });
-      for (let i = pls; i < (GFX !== 'high' ? 1 : 4); i++) inn.add(new THREE.PointLight(0xffffff, 0, 1));
-      try {
-        root.updateMatrixWorld(true);
-        const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-        const mergeChunk = (top, e, list) => {
+      for (let i = pls; i < (isMobile ? 1 : 4); i++) inn.add(new THREE.PointLight(0xffffff, 0, 1));
+      root.updateMatrixWorld(true);
+      const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+      for (const top of [inn, out]) {
+        const groups = new Map();
+        top.traverse(o => {
+          if (!o.isMesh || o.userData.noBatch || o.renderOrder) return;
+          for (let p = o; p && p !== top; p = p.parent) if (dyn.has(p)) return;
+          const m = o.material, g = o.geometry;
+          if (Array.isArray(m) || m.map || m.alphaMap || !g.index || !g.attributes.position || !g.attributes.normal) return;
+          const k = m.uuid + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
+          let e = groups.get(k);
+          if (!e) groups.set(k, e = { m, c: o.castShadow, r: o.receiveShadow, list: [] });
+          e.list.push(o);
+        });
+        for (const e of groups.values()) {
+          if (e.list.length < 2) continue;
           let nv = 0, ni = 0;
-          for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
-          const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(ni);
+          for (const o of e.list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
+          const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+          const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
           let vo = 0, io = 0;
-          for (const o of list) {
+          for (const o of e.list) {
             const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
             nm.getNormalMatrix(o.matrixWorld);
             for (let i = 0; i < P.count; i++) {
@@ -3145,36 +3136,13 @@
           const mm = new THREE.Mesh(geo, e.m);
           mm.castShadow = e.c; mm.receiveShadow = e.r; mm.matrixAutoUpdate = false;
           top.add(mm);
-          for (const o of list) { o.parent.remove(o); if (o.geometry !== G) o.geometry.dispose(); }
-        };
-        for (const top of [inn, out]) {
-          const groups = new Map();
-          top.traverse(o => {
-            if (!o.isMesh || o.userData.noBatch || o.renderOrder) return;
-            for (let p = o; p && p !== top; p = p.parent) if (dyn.has(p)) return;
-            const m = o.material, g = o.geometry;
-            if (Array.isArray(m) || m.map || m.alphaMap || !g.index || !g.attributes.position || !g.attributes.normal) return;
-            const k = m.uuid + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
-            let e = groups.get(k);
-            if (!e) groups.set(k, e = { m, c: o.castShadow, r: o.receiveShadow, list: [] });
-            e.list.push(o);
-          });
-          for (const e of groups.values()) {
-            if (e.list.length < 2) continue;
-            let chunk = [], cnt = 0;
-            for (const o of e.list) {
-              const n = o.geometry.attributes.position.count;
-              if (cnt + n > 60000) { if (chunk.length > 1) mergeChunk(top, e, chunk); chunk = []; cnt = 0; }
-              chunk.push(o); cnt += n;
-            }
-            if (chunk.length > 1) mergeChunk(top, e, chunk);
-          }
+          for (const o of e.list) { o.parent.remove(o); if (o.geometry !== G) o.geometry.dispose(); }
         }
-      } catch (err) { console.warn('batch skipped', err); }
+      }
     }
     function floor(n) {
       if (root) root.traverse(o => { if (o.isMesh && o.geometry !== G) o.geometry.dispose(); });
-      f = n; build(n); if (LOW) lowify(scene); batch();
+      f = n; build(n); batch();
     }
     const hit = (px, pz, r, all) => walls.some(w => (all || w[4] > 2) && (!w[5] || out.visible) && px > w[0] - r && px < w[1] + r && pz > w[2] - r && pz < w[3] + r);
 
@@ -3276,13 +3244,6 @@
     const rotOK = isMobile && !!(screen.orientation && screen.orientation.lock && document.documentElement.requestFullscreen)
       && !/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
     if (!rotOK) $('rotb').style.display = 'none';
-    const cap = s => s[0].toUpperCase() + s.slice(1);
-    $('gfxb').lastElementChild.textContent = 'Graphics: ' + (gfxPref === 'auto' ? 'Auto (' + cap(GFX) + ')' : cap(gfxPref));
-    $('gfxb').onclick = () => {
-      const order = ['auto', 'high', 'medium', 'low'], nx = order[(order.indexOf(gfxPref) + 1) % 4];
-      try { localStorage.eceGfx = nx; } catch (e) {}
-      say('Graphics: ' + cap(nx) + '. Reloading…'); setTimeout(() => location.reload(), 600);
-    };
     $('rotb').onclick = async () => {
       setMenu(false);
       const land = ((screen.orientation && screen.orientation.type) || '').startsWith('landscape');
@@ -3831,7 +3792,7 @@
         const fps = fN / fAcc; fAcc = fN = 0;
         if (++fWarm > 2) {
           if (fps < 40 && qScale > 0.55) { qScale = Math.max(0.55, qScale - 0.12); resize(); fGood = 0; }
-          else if (fps < 26 && qScale <= 0.6 && !LOW) { enterLow(); }
+          else if (fps < 26 && qScale <= 0.6 && sun.castShadow) { sun.castShadow = false; say('Performance mode: shadows off'); }
           else if (fps > 56 && qScale < 1 && ++fGood > 3) { qScale = Math.min(1, qScale + 0.08); resize(); fGood = 0; }
         }
       }
@@ -3929,15 +3890,13 @@
         : z < -16 ? 'Cafeteria Courtyard'
         : `Level ${LV[f]} · ${room ? (room.o ? 'Office of ' + room.t : room.n + ' ' + room.t) : Math.abs(x) < 8 ? 'Lobby' : (wing ? 'EEE' : 'CSE') + ' Corridor'}`;
 
-      for (const n of npcs) { const q = n.g.position; n.g.visible = Math.abs(q.x - x) < (LOW ? 32 : 52) && Math.abs(q.z - z) < (LOW ? 32 : 52); }
+      for (const n of npcs) { const q = n.g.position; n.g.visible = Math.abs(q.x - x) < 52 && Math.abs(q.z - z) < 52; }
       tick(dt, moving, room);
-      if (GFX !== 'high' && !LOW && (shF = (shF + 1) % 2) === 0) ren.shadowMap.needsUpdate = true;
       ren.render(scene, cam);
     }
 
     window.addEventListener('load', () => { resize(); });
     requestAnimationFrame(loop);
-    setTimeout(() => { try { localStorage.eceBoot = '0'; } catch (e) {} }, 8000);
   </script>
   <script data-goatcounter="https://abirbueteee.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
