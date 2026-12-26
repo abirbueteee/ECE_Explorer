@@ -737,7 +737,7 @@
     <button type="button" class="fb-lite-key fb-lite-right" data-fb-key="d" aria-label="Move right">▶</button>
     <button type="button" class="fb-lite-key fb-lite-down" data-fb-key="s" aria-label="Move backward">▼</button>
   </div>
-  <div id="fbLiteHint" aria-hidden="true">LITE CONTROLS · Hold arrows to move · Swipe right side to look around</div>
+  <div id="fbLiteHint" aria-hidden="true">LITE CONTROLS · Hold arrows to move · Swipe anywhere outside controls to look around</div>
   <button id="run" type="button" aria-label="Toggle run">
     <svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="M9 20l2-5 3 2v4M7 11l4-3 3 2 3-1M10 13l-3 4"/></svg>
     <span>Run</span>
@@ -3408,8 +3408,12 @@
     const cv = ren.domElement;
     const moveLook = (clientX, clientY) => {
       if (!drag) return;
-      yaw -= (clientX - drag.x) * 0.006;
-      pitch = Math.max(-0.62, Math.min(0.88, pitch + (clientY - drag.y) * 0.0042));
+      // Slightly higher sensitivity in Simple Controls so a normal swipe
+      // gives a useful camera turn on small screens without changing standard mode.
+      const lookGain = drag.lite ? 0.009 : 0.006;
+      const pitchGain = drag.lite ? 0.0052 : 0.0042;
+      yaw -= (clientX - drag.x) * lookGain;
+      pitch = Math.max(-0.62, Math.min(0.88, pitch + (clientY - drag.y) * pitchGain));
       drag.x = clientX; drag.y = clientY;
     };
 
@@ -3418,6 +3422,7 @@
     const liteRoleByTouch = new Map();
     const liteTouchIdsByKey = new Map();
     let liteCameraTouchId = null;
+    let liteCameraPointerId = null;
     const cameraBlockedSelector = '#fbLiteControls, #joy, #run, #jump, #act, #menu-wrap, #where, #quest, #hud, #intro, #pop, #dirm, #front-view, #cap, button, a, input, select, textarea';
     const touchArray = list => Array.from(list || []);
 
@@ -3442,7 +3447,7 @@
         if (role.button && !liteTouchIdsByKey.has(role.key)) role.button.classList.remove('active');
       } else if (role.type === 'look' && liteCameraTouchId === id) {
         liteCameraTouchId = null;
-        if (drag && drag.id === id) drag = null;
+        if (drag && drag.source === 'touch' && drag.id === id) drag = null;
       }
       liteRoleByTouch.delete(id);
     };
@@ -3450,6 +3455,7 @@
       for (const id of Array.from(liteRoleByTouch.keys())) releaseLiteTouch(id);
       for (const key of ['w','a','s','d']) K[key] = false;
       liteCameraTouchId = null;
+      liteCameraPointerId = null;
       drag = null;
     };
 
@@ -3471,12 +3477,13 @@
           continue;
         }
         const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
-        const cameraStartX = Math.max(148, window.innerWidth * 0.40);
-        if (!blocked && t.clientX >= cameraStartX && liteCameraTouchId === null) {
+        // Any unobstructed game-view area can start a camera swipe; the D-pad and
+        // interface controls are excluded above. This also works while the player is idle.
+        if (!blocked && liteCameraTouchId === null && liteCameraPointerId === null && !drag) {
           audio();
           liteCameraTouchId = t.identifier;
           liteRoleByTouch.set(t.identifier, { type:'look' });
-          drag = { id:t.identifier, x:t.clientX, y:t.clientY };
+          drag = { source:'touch', id:t.identifier, lite:true, x:t.clientX, y:t.clientY };
           handled = true;
         }
       }
@@ -3490,7 +3497,7 @@
         const role = liteRoleByTouch.get(t.identifier);
         if (!role) continue;
         handled = true;
-        if (role.type === 'look' && liteCameraTouchId === t.identifier && drag && drag.id === t.identifier) {
+        if (role.type === 'look' && liteCameraTouchId === t.identifier && drag && drag.source === 'touch' && drag.id === t.identifier) {
           moveLook(t.clientX, t.clientY);
         }
       }
@@ -3513,19 +3520,46 @@
     window.addEventListener('blur', clearLiteTouches);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearLiteTouches(); });
 
-    // Preserve the original Pointer Events controls in standard mode only.
+    // Camera input: Pointer Events are used as the primary capture path when available,
+    // with the Touch Events handler above as the fallback for older WebViews.
+    // The D-pad still uses its independent Touch-ID tracking.
+    document.addEventListener('pointerdown', e => {
+      if (!facebookLiteCompatibilityMode || e.pointerType === 'mouse' || drag || liteCameraPointerId !== null || liteCameraTouchId !== null) return;
+      const target = e.target;
+      const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
+      if (blocked) return;
+      audio();
+      liteCameraPointerId = e.pointerId;
+      drag = { source:'pointer', id:e.pointerId, lite:true, x:e.clientX, y:e.clientY };
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      if (e.cancelable) e.preventDefault();
+    }, { capture:true, passive:false });
+    document.addEventListener('pointermove', e => {
+      if (!facebookLiteCompatibilityMode || liteCameraPointerId !== e.pointerId || !drag || drag.source !== 'pointer') return;
+      moveLook(e.clientX, e.clientY);
+      if (e.cancelable) e.preventDefault();
+    }, { capture:true, passive:false });
+    const endLiteCameraPointer = e => {
+      if (liteCameraPointerId !== e.pointerId) return;
+      liteCameraPointerId = null;
+      if (drag && drag.source === 'pointer' && drag.id === e.pointerId) drag = null;
+    };
+    document.addEventListener('pointerup', endLiteCameraPointer, true);
+    document.addEventListener('pointercancel', endLiteCameraPointer, true);
+
+    // Preserve the original Pointer Events controls in standard mode.
     cv.addEventListener('pointerdown', e => {
       if (facebookLiteCompatibilityMode) return;
       audio();
       if (drag !== null) return;
-      drag = { id:e.pointerId, x:e.clientX, y:e.clientY };
+      drag = { source:'standard', id:e.pointerId, x:e.clientX, y:e.clientY };
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cv.addEventListener('pointermove', e => {
-      if (facebookLiteCompatibilityMode || !drag || e.pointerId !== drag.id) return;
+      if (facebookLiteCompatibilityMode || !drag || drag.source !== 'standard' || e.pointerId !== drag.id) return;
       moveLook(e.clientX, e.clientY);
     });
-    const endDrag = e => { if (!facebookLiteCompatibilityMode && drag && e.pointerId === drag.id) drag = null; };
+    const endDrag = e => { if (!facebookLiteCompatibilityMode && drag && drag.source === 'standard' && e.pointerId === drag.id) drag = null; };
     cv.addEventListener('pointerup', endDrag);
     cv.addEventListener('pointercancel', endDrag);
 
