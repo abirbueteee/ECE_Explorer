@@ -259,6 +259,8 @@
     transition: opacity 0.15s;
   }
   #joy.active { opacity: 1; border-color: var(--brass); }
+  /* Keep extra downward drag room above the bottom browser/system gesture area in Facebook WebView. */
+  body.facebook-inapp #joy { bottom: calc(54px + var(--safe-b)); }
   #knob {
     position: absolute;
     left: 50%;
@@ -3280,6 +3282,7 @@
     // Facebook's Android in-app WebView can mishandle simultaneous Pointer Events.
     // Use Touch Events there only; keep the existing Pointer Events path everywhere else.
     const facebookTouchFallback = isMobile && /FBAN|FBAV|FB_IAB|FB4A|FBIOS|FBSS/i.test(navigator.userAgent);
+    if (facebookTouchFallback) document.body.classList.add('facebook-inapp');
     let drag = null;
     const cv = ren.domElement;
     const moveLook = (clientX, clientY) => {
@@ -3316,18 +3319,6 @@
           if (drag === null) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
         }
       }, { passive: false });
-      cv.addEventListener('touchmove', e => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (drag && t.identifier === drag.id) moveLook(t.clientX, t.clientY);
-        }
-      }, { passive: false });
-      const endLookTouch = e => {
-        for (let i = 0; i < e.changedTouches.length; i++) endLook(e.changedTouches[i].identifier);
-      };
-      cv.addEventListener('touchend', endLookTouch);
-      cv.addEventListener('touchcancel', endLookTouch);
 
       joy.addEventListener('touchstart', e => {
         e.preventDefault(); e.stopPropagation(); audio();
@@ -3335,18 +3326,32 @@
         const t = e.changedTouches[0];
         jid = t.identifier; joy.classList.add('active'); jmove(t);
       }, { passive: false });
-      joy.addEventListener('touchmove', e => {
-        e.preventDefault();
+
+      // Track active fingers at document level so a downward joystick drag is not
+      // lost when Facebook's WebView moves the touch outside the joystick element.
+      document.addEventListener('touchmove', e => {
+        let handled = false;
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
-          if (t.identifier === jid) jmove(t);
+          if (jid !== null && t.identifier === jid) {
+            jmove(t); handled = true;
+          }
+          if (drag && t.identifier === drag.id) {
+            moveLook(t.clientX, t.clientY); handled = true;
+          }
         }
-      }, { passive: false });
-      const endJoyTouch = e => {
-        for (let i = 0; i < e.changedTouches.length; i++) jend(e.changedTouches[i].identifier);
+        if (handled) e.preventDefault();
+      }, { capture: true, passive: false });
+
+      const endTouch = e => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const id = e.changedTouches[i].identifier;
+          endLook(id);
+          jend(id);
+        }
       };
-      joy.addEventListener('touchend', endJoyTouch);
-      joy.addEventListener('touchcancel', endJoyTouch);
+      document.addEventListener('touchend', endTouch, true);
+      document.addEventListener('touchcancel', endTouch, true);
     } else {
       cv.addEventListener('pointerdown', e => {
         audio();
