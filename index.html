@@ -3415,37 +3415,14 @@
 
     let drag = null;
     const cv = ren.domElement;
-    // Lite swipes queue their turn here and ease it in once per frame. Touch events
-    // arrive in uneven bursts, so applying them directly made a slow swipe while
-    // standing still look jerky. Standard (pointer) look still applies immediately.
-    const lookPend = { yaw: 0, pitch: 0 };
     const applyLookDelta = (dx, dy, lite = false) => {
+      // Lite camera input is updated from its own Touch-ID state below;
+      // standard camera input continues to use the original Pointer Events path.
       const lookGain = lite ? 0.009 : 0.006;
       const pitchGain = lite ? 0.0052 : 0.0042;
-      if (lite) {
-        lookPend.yaw -= dx * lookGain;
-        lookPend.pitch += dy * pitchGain;
-        return;
-      }
       yaw -= dx * lookGain;
       pitch = Math.max(-0.62, Math.min(0.88, pitch + dy * pitchGain));
     };
-    (function easeLiteLook() {
-      const ease = 0.3;
-      const step = () => {
-        if (lookPend.yaw || lookPend.pitch) {
-          const sy = lookPend.yaw * ease;
-          yaw -= sy; lookPend.yaw -= sy;
-          const before = pitch;
-          pitch = Math.max(-0.62, Math.min(0.88, pitch + lookPend.pitch * ease));
-          lookPend.pitch -= (pitch - before);
-          if (Math.abs(lookPend.yaw) < 1e-5) lookPend.yaw = 0;
-          if (Math.abs(lookPend.pitch) < 1e-5) lookPend.pitch = 0;
-        }
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    })();
     const moveLook = (clientX, clientY) => {
       if (!drag) return;
       applyLookDelta(clientX - drag.x, clientY - drag.y, !!drag.lite);
@@ -3493,7 +3470,6 @@
       for (const key of ['w','a','s','d']) K[key] = false;
       liteCameraTouchId = null;
       liteCameraTrack = null;
-      lookPend.yaw = lookPend.pitch = 0;
       drag = null;
     };
 
@@ -3522,6 +3498,10 @@
         // Resolve the actual element under the finger at touchstart instead.
         const target = document.elementFromPoint(t.clientX, t.clientY) || t.target || e.target;
         const button = target && target.closest ? target.closest('#fbLiteControls [data-fb-key]') : null;
+        // A look finger that the WebView no longer reports as active is stale; free the slot.
+        if (liteCameraTouchId !== null && !touchArray(e.touches).some(x => x.identifier === liteCameraTouchId)) {
+          releaseLiteTouch(liteCameraTouchId);
+        }
         if (button) {
           const key = button.getAttribute('data-fb-key');
           if (key) {
@@ -3553,10 +3533,12 @@
         const role = liteRoleByTouch.get(t.identifier);
         if (!role) continue;
         handled = true;
-        if (role.type === 'look' && liteCameraTouchId === t.identifier && liteCameraTrack && liteCameraTrack.id === t.identifier) {
-          applyLookDelta(t.clientX - liteCameraTrack.x, t.clientY - liteCameraTrack.y, true);
+        if (role.type === 'look' && liteCameraTouchId === t.identifier && liteCameraTrack) {
+          const dx = t.clientX - liteCameraTrack.x, dy = t.clientY - liteCameraTrack.y;
           liteCameraTrack.x = t.clientX;
           liteCameraTrack.y = t.clientY;
+          // Ignore sub-pixel jitter so a still finger never nudges the camera.
+          if (Math.abs(dx) + Math.abs(dy) >= 0.5) applyLookDelta(dx, dy, true);
         }
       }
       if (handled && e.cancelable) e.preventDefault();
@@ -3570,6 +3552,10 @@
           releaseLiteTouch(t.identifier);
           handled = true;
         }
+      }
+      if (liteCameraTouchId !== null && !touchArray(e.touches).some(x => x.identifier === liteCameraTouchId)) {
+        liteCameraTouchId = null;
+        liteCameraTrack = null;
       }
       if (handled && e.cancelable) e.preventDefault();
     };
