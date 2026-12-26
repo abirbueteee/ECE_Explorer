@@ -3422,7 +3422,6 @@
     const liteRoleByTouch = new Map();
     const liteTouchIdsByKey = new Map();
     let liteCameraTouchId = null;
-    let liteCameraPointerId = null;
     const cameraBlockedSelector = '#fbLiteControls, #joy, #run, #jump, #act, #menu-wrap, #where, #quest, #hud, #intro, #pop, #dirm, #front-view, #cap, button, a, input, select, textarea';
     const touchArray = list => Array.from(list || []);
 
@@ -3455,21 +3454,35 @@
       for (const id of Array.from(liteRoleByTouch.keys())) releaseLiteTouch(id);
       for (const key of ['w','a','s','d']) K[key] = false;
       liteCameraTouchId = null;
-      liteCameraPointerId = null;
       drag = null;
+    };
+
+    // Facebook Lite compatibility mode uses Touch Events as its ONE camera-input path.
+    // Android WebViews synthesize Pointer Events from touch contacts; mixing both paths
+    // caused an intermittent race where pointerdown claimed the swipe before touchstart,
+    // then pointercancel ended it without a matching Touch-ID. The D-pad and camera now
+    // share the same Touch-ID lifecycle, but each contact keeps its own role.
+    const reconcileLiteTouches = activeTouches => {
+      const activeIds = new Set(touchArray(activeTouches).map(t => t.identifier));
+      for (const id of Array.from(liteRoleByTouch.keys())) {
+        if (!activeIds.has(id)) releaseLiteTouch(id);
+      }
     };
 
     // Always register Touch Events. Facebook Lite builds do not all expose the same UA markers,
     // so the player can manually enable this mode from Menu even when automatic detection misses.
     document.addEventListener('touchstart', e => {
       if (!facebookLiteCompatibilityMode) return;
+      // Recover cleanly if a WebView dropped a touchend/touchcancel from a previous gesture.
+      reconcileLiteTouches(e.touches);
       let handled = false;
       for (const t of touchArray(e.changedTouches)) {
+        if (liteRoleByTouch.has(t.identifier)) continue;
         const target = t.target || e.target;
         const button = target && target.closest ? target.closest('#fbLiteControls [data-fb-key]') : null;
         if (button) {
           const key = button.getAttribute('data-fb-key');
-          if (key && !liteRoleByTouch.has(t.identifier)) {
+          if (key) {
             audio();
             pressLiteMoveKey(t.identifier, button, key);
             handled = true;
@@ -3477,9 +3490,9 @@
           continue;
         }
         const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
-        // Any unobstructed game-view area can start a camera swipe; the D-pad and
-        // interface controls are excluded above. This also works while the player is idle.
-        if (!blocked && liteCameraTouchId === null && liteCameraPointerId === null && !drag) {
+        // One independent camera finger can swipe anywhere in the unobstructed 3D view,
+        // whether the character is moving or completely stationary.
+        if (!blocked && liteCameraTouchId === null && !drag) {
           audio();
           liteCameraTouchId = t.identifier;
           liteRoleByTouch.set(t.identifier, { type:'look' });
@@ -3520,32 +3533,9 @@
     window.addEventListener('blur', clearLiteTouches);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearLiteTouches(); });
 
-    // Camera input: Pointer Events are used as the primary capture path when available,
-    // with the Touch Events handler above as the fallback for older WebViews.
-    // The D-pad still uses its independent Touch-ID tracking.
-    document.addEventListener('pointerdown', e => {
-      if (!facebookLiteCompatibilityMode || e.pointerType === 'mouse' || drag || liteCameraPointerId !== null || liteCameraTouchId !== null) return;
-      const target = e.target;
-      const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
-      if (blocked) return;
-      audio();
-      liteCameraPointerId = e.pointerId;
-      drag = { source:'pointer', id:e.pointerId, lite:true, x:e.clientX, y:e.clientY };
-      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-      if (e.cancelable) e.preventDefault();
-    }, { capture:true, passive:false });
-    document.addEventListener('pointermove', e => {
-      if (!facebookLiteCompatibilityMode || liteCameraPointerId !== e.pointerId || !drag || drag.source !== 'pointer') return;
-      moveLook(e.clientX, e.clientY);
-      if (e.cancelable) e.preventDefault();
-    }, { capture:true, passive:false });
-    const endLiteCameraPointer = e => {
-      if (liteCameraPointerId !== e.pointerId) return;
-      liteCameraPointerId = null;
-      if (drag && drag.source === 'pointer' && drag.id === e.pointerId) drag = null;
-    };
-    document.addEventListener('pointerup', endLiteCameraPointer, true);
-    document.addEventListener('pointercancel', endLiteCameraPointer, true);
+    // IMPORTANT: no compatibility-mode camera Pointer Event handlers here.
+    // Synthesized pointer events are still used by the standard mode below, but never
+    // compete with Touch Events while Simple Controls are enabled.
 
     // Preserve the original Pointer Events controls in standard mode.
     cv.addEventListener('pointerdown', e => {
