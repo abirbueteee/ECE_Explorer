@@ -34,8 +34,6 @@
     height: 100%;
     height: 100dvh;
     overflow: hidden;
-    overscroll-behavior: none;
-    touch-action: none;
     background: #0d131c;
     color: var(--ink);
     font: 500 13px/1.35 'Space Grotesk', 'Noto Sans Bengali', system-ui, sans-serif;
@@ -528,6 +526,104 @@
       -webkit-backdrop-filter: none !important;
     }
   }
+
+  /* Facebook Lite on the tested Android 11 devices: simple, robust touch controls. */
+  #fbLiteControls, #fbLiteHint { display: none; }
+  #fbLiteControls {
+    position: fixed;
+    z-index: 5;
+    left: calc(12px + var(--safe-l));
+    bottom: calc(12px + var(--safe-b));
+    width: 164px;
+    height: 164px;
+    display: none;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+    grid-template-areas: ". up ." "left center right" ". down .";
+    gap: 4px;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #fbLiteControls::before {
+    content: "MOVE";
+    position: absolute;
+    left: 2px;
+    top: -19px;
+    color: #fff;
+    font: 600 9px/1 'JetBrains Mono', monospace;
+    letter-spacing: 1px;
+    text-shadow: 0 1px 5px #000;
+  }
+  #fbLiteControls .fb-lite-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1.5px solid rgba(255,255,255,.38);
+    border-radius: 13px;
+    background: rgba(13,19,28,.76);
+    color: #fff;
+    font: 700 24px/1 system-ui, sans-serif;
+    box-shadow: 0 3px 10px rgba(0,0,0,.32);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #fbLiteControls .fb-lite-key.active {
+    background: rgba(229,184,105,.9);
+    color: #17120a;
+    border-color: #fff0c8;
+    transform: scale(.96);
+  }
+  #fbLiteControls .fb-lite-up { grid-area: up; }
+  #fbLiteControls .fb-lite-left { grid-area: left; }
+  #fbLiteControls .fb-lite-right { grid-area: right; }
+  #fbLiteControls .fb-lite-down { grid-area: down; }
+  #fbLiteControls .fb-lite-center {
+    grid-area: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,.42);
+    font-size: 16px;
+  }
+  #fbLiteHint {
+    position: fixed;
+    z-index: 3;
+    top: calc(10px + var(--safe-t));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 48vw;
+    padding: 6px 9px;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 999px;
+    background: rgba(13,19,28,.78);
+    color: #fff;
+    font: 500 9px/1.25 'JetBrains Mono', monospace;
+    text-align: center;
+    pointer-events: none;
+  }
+  body.fb-lite-compat #joy { display: none !important; }
+  body.fb-lite-compat #fbLiteControls { display: grid; }
+  body.fb-lite-compat #fbLiteHint { display: block; }
+  .live #fbLiteControls, .live #fbLiteHint { display: none !important; }
+  .cine #fbLiteControls, .cine #fbLiteHint { visibility: hidden; pointer-events: none; }
+  @media (max-height: 520px) {
+    #fbLiteControls {
+      width: 140px;
+      height: 140px;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+      left: calc(8px + var(--safe-l));
+      bottom: calc(8px + var(--safe-b));
+    }
+    #fbLiteControls .fb-lite-key { width: 44px; height: 44px; font-size: 21px; }
+    #fbLiteHint { max-width: 42vw; font-size: 8px; }
+  }
 </style>
 </head>
 <body class="live">
@@ -623,6 +719,14 @@
   <!-- Context Action Button & Mobile Touch Controls -->
   <button id="act" type="button" hidden></button>
   <div id="joy"><div id="knob"></div></div>
+  <div id="fbLiteControls" aria-label="Simple movement controls">
+    <button type="button" class="fb-lite-key fb-lite-up" data-fb-key="w" aria-label="Move forward">▲</button>
+    <button type="button" class="fb-lite-key fb-lite-left" data-fb-key="a" aria-label="Move left">◀</button>
+    <span class="fb-lite-center" aria-hidden="true">●</span>
+    <button type="button" class="fb-lite-key fb-lite-right" data-fb-key="d" aria-label="Move right">▶</button>
+    <button type="button" class="fb-lite-key fb-lite-down" data-fb-key="s" aria-label="Move backward">▼</button>
+  </div>
+  <div id="fbLiteHint" aria-hidden="true">Hold arrows to move · Drag the right side to look around</div>
   <button id="run" type="button" aria-label="Toggle run">
     <svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="M9 20l2-5 3 2v4M7 11l4-3 3 2 3-1M10 13l-3 4"/></svg>
     <span>Run</span>
@@ -650,7 +754,11 @@
     const H = 3.8; // Floor-to-ceiling height (m)
     const STAIR_Z0 = -10.4, STAIR_LEN = 5.2, STAIR_STEPS = 14;
     const isSmallScreen = () => innerWidth <= 900 || innerHeight <= 520;
-    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const userAgent = navigator.userAgent || '';
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+    // Target the tested legacy combination only: Android 11 + Facebook Lite (FBAN/EMA).
+    // Newer Android devices using the same Lite app keep the standard controls.
+    const facebookLiteCompatibilityMode = isMobile && /Android 11/i.test(userAgent) && /FBAN\/EMA/i.test(userAgent);
     let qScale = 1;
 
     // ===== Complete Room Data: CSE (West Wing = 0) & EEE (East Wing = 1) =====
@@ -3279,10 +3387,6 @@
     window.addEventListener('keyup', e => { const k = keyName(e); K[alias[k] || k] = 0; });
     window.addEventListener('blur', () => K = {});
 
-    // Facebook & Facebook Lite Android in-app WebViews can mishandle simultaneous Pointer Events.
-    // Use Touch Events on all Facebook/Lite/Android WebView variants; keep Pointer Events elsewhere.
-    const facebookTouchFallback = isMobile && /FBAN|FBAV|FB_IAB|FB4A|FBIOS|FBSS|FBLite|FB_Lite|Instagram|Messenger|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
-    if (facebookTouchFallback) document.body.classList.add('facebook-inapp');
     let drag = null;
     const cv = ren.domElement;
     const moveLook = (clientX, clientY) => {
@@ -3291,185 +3395,136 @@
       pitch = Math.max(-0.62, Math.min(0.88, pitch + (clientY - drag.y) * 0.0042));
       drag.x = clientX; drag.y = clientY;
     };
-    const endLook = id => { if (drag && id === drag.id) drag = null; };
 
     const J = { x:0, y:0 }, joy = $('joy'), knob = $('knob');
     let jid = null;
-    function jmove(e) {
-      const r = joy.getBoundingClientRect();
-      const rx = ((e.clientX - r.left) / r.width) * 2 - 1;
-      const ry = ((e.clientY - r.top) / r.height) * 2 - 1;
-      const len = Math.max(1, Math.hypot(rx, ry));
-      J.x = rx / len; J.y = ry / len;
-      knob.style.transform = `translate(${J.x * (r.width * 0.28)}px,${J.y * (r.height * 0.28)}px)`;
-    }
-    const jend = id => {
-      if (id !== null && jid !== null && id !== jid) return;
-      jid = null; J.x = J.y = 0; knob.style.transform = ''; joy.classList.remove('active');
-    };
 
-    if (facebookTouchFallback) {
-      cv.style.touchAction = 'none';
-      joy.style.touchAction = 'none';
-      document.documentElement.style.touchAction = 'none';
-      document.body.style.touchAction = 'none';
+    if (facebookLiteCompatibilityMode) {
+      // Facebook Lite / Android 11 compatibility: use hold-to-move buttons instead
+      // of the analog joystick. Camera swipes use a separate touch identifier.
+      document.body.classList.add('fb-lite-compat');
+      const roleByTouch = new Map();
+      const touchIdsByKey = new Map();
+      let cameraTouchId = null;
+      const cameraBlockedSelector = '#fbLiteControls, #joy, #run, #jump, #act, #menu-wrap, #where, #quest, #hud, #intro, #pop, #dirm, #front-view, #cap, button, a, input, select, textarea';
+      const touchArray = list => Array.from(list || []);
 
-      // Track each physical finger independently. The joystick finger and the
-      // camera-look finger must never clear one another's state.
-      const fbTouchRoles = new Map();
-      const fbLookTouches = new Map();
-      let fbJoyOrigin = null;
-      const fbClamp = v => Math.max(-1, Math.min(1, v));
-      const fbTouchList = list => Array.from(list || []);
-      const fbIds = list => new Set(fbTouchList(list).map(t => t.identifier));
-
-      const fbIsJoyTouch = (t, target) => {
-        const r = joy.getBoundingClientRect();
-        if (target === joy || (target && joy.contains(target))) return true;
-        // Larger forgiving hit area around the joystick for FB Lite WebView
-        return t.clientX >= r.left - 22 && t.clientX <= r.right + 22 &&
-               t.clientY >= r.top - 18 && t.clientY <= r.bottom + 36;
+      const pressMoveKey = (id, button, key) => {
+        let ids = touchIdsByKey.get(key);
+        if (!ids) touchIdsByKey.set(key, ids = new Set());
+        ids.add(id);
+        K[key] = true;
+        button.classList.add('active');
+        roleByTouch.set(id, { type:'move', key, button });
       };
-
-      const fbIsLookSurface = target => {
-        if (!target) return false;
-        const blocked = target.closest && target.closest(
-          '#joy, #jump, #run, #act, #menu-wrap, #menu-drawer, #intro, #pop, #dirm, #hud, #where, #quest, #front-view, #cap, button, a, input, select, textarea'
-        );
-        return !blocked;
+      const releaseTouch = id => {
+        const role = roleByTouch.get(id);
+        if (!role) return;
+        if (role.type === 'move') {
+          const ids = touchIdsByKey.get(role.key);
+          if (ids) {
+            ids.delete(id);
+            K[role.key] = ids.size > 0;
+            if (!ids.size) touchIdsByKey.delete(role.key);
+          } else K[role.key] = false;
+          if (role.button && !touchIdsByKey.has(role.key)) role.button.classList.remove('active');
+        } else if (role.type === 'look' && cameraTouchId === id) {
+          cameraTouchId = null;
+          if (drag && drag.id === id) drag = null;
+        }
+        roleByTouch.delete(id);
       };
-
-      const fbSelectLookFinger = activeList => {
-        if (drag && fbLookTouches.has(drag.id)) return;
+      const clearLiteTouches = () => {
+        for (const id of Array.from(roleByTouch.keys())) releaseTouch(id);
+        for (const key of ['w','a','s','d']) K[key] = false;
+        cameraTouchId = null;
         drag = null;
-        const active = fbTouchList(activeList);
-        for (const [id, pos] of fbLookTouches.entries()) {
-          if (active.some(t => t.identifier === id)) {
-            drag = { id, x: pos.x, y: pos.y };
-            return;
-          }
-        }
-      };
-
-      const fbStartJoy = t => {
-        const r = joy.getBoundingClientRect();
-        fbJoyOrigin = {
-          x: r.left + r.width / 2,
-          y: r.top + r.height / 2,
-          halfW: Math.max(1, r.width / 2),
-          halfH: Math.max(1, r.height / 2),
-          knobMax: r.width * 0.28
-        };
-        jid = t.identifier;
-        fbTouchRoles.set(t.identifier, 'joy');
-        joy.classList.add('active');
-        fbMoveJoy(t);
-      };
-
-      const fbMoveJoy = t => {
-        if (jid === null || t.identifier !== jid || !fbJoyOrigin) return;
-        let nx = (t.clientX - fbJoyOrigin.x) / fbJoyOrigin.halfW;
-        let ny = (t.clientY - fbJoyOrigin.y) / fbJoyOrigin.halfH;
-        const len = Math.hypot(nx, ny);
-        if (len > 1) { nx /= len; ny /= len; }
-        J.x = fbClamp(nx);
-        J.y = fbClamp(ny);
-        knob.style.transform = `translate(${J.x * fbJoyOrigin.knobMax}px,${J.y * fbJoyOrigin.knobMax}px)`;
-      };
-
-      const fbReconcileTouches = activeList => {
-        const active = fbTouchList(activeList);
-        // Ignore empty/malformed touch lists during active move on FB Lite 544
-        if (!active.length && (jid !== null || fbLookTouches.size > 0)) return;
-        const activeIds = new Set(active.map(t => t.identifier));
-
-        for (const id of fbTouchRoles.keys()) {
-          if (!activeIds.has(id)) fbTouchRoles.delete(id);
-        }
-        for (const id of fbLookTouches.keys()) {
-          if (!activeIds.has(id)) fbLookTouches.delete(id);
-        }
-
-        if (jid !== null && !activeIds.has(jid)) { jend(jid); fbJoyOrigin = null; }
-        if (drag && !activeIds.has(drag.id)) drag = null;
-        fbSelectLookFinger(active);
       };
 
       document.addEventListener('touchstart', e => {
         let handled = false;
-
-        for (const t of fbTouchList(e.changedTouches)) {
-          if (fbIsJoyTouch(t, e.target)) {
-            if (jid === null) { audio(); fbStartJoy(t); }
-            handled = true;
-          } else if (fbIsLookSurface(e.target)) {
-            fbLookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-            fbTouchRoles.set(t.identifier, 'look');
-            if (!drag) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
-            audio();
-            handled = true;
-          }
-        }
-
-        if (handled) { e.preventDefault(); e.stopPropagation(); }
-      }, { capture: true, passive: false });
-
-      document.addEventListener('touchmove', e => {
-        let handled = false;
-
-        for (const t of fbTouchList(e.changedTouches)) {
-          if (jid !== null && t.identifier === jid) {
-            fbMoveJoy(t);
-            handled = true;
+        for (const t of touchArray(e.changedTouches)) {
+          const target = t.target || e.target;
+          const button = target && target.closest ? target.closest('#fbLiteControls [data-fb-key]') : null;
+          if (button) {
+            const key = button.getAttribute('data-fb-key');
+            if (key && !roleByTouch.has(t.identifier)) {
+              audio();
+              pressMoveKey(t.identifier, button, key);
+              handled = true;
+            }
             continue;
           }
 
-          if (fbLookTouches.has(t.identifier)) {
-            if (drag && drag.id === t.identifier) {
-              moveLook(t.clientX, t.clientY);
-            }
-            fbLookTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+          const blocked = target && target.closest ? target.closest(cameraBlockedSelector) : null;
+          const cameraStartX = Math.max(148, window.innerWidth * 0.40);
+          if (!blocked && t.clientX >= cameraStartX && cameraTouchId === null) {
+            audio();
+            cameraTouchId = t.identifier;
+            roleByTouch.set(t.identifier, { type:'look' });
+            drag = { id:t.identifier, x:t.clientX, y:t.clientY };
             handled = true;
           }
         }
+        if (handled && e.cancelable) e.preventDefault();
+      }, { capture:true, passive:false });
 
-        if (handled) { e.preventDefault(); e.stopPropagation(); }
-      }, { capture: true, passive: false });
-
-      const fbEndTouches = e => {
-        const stillActive = fbIds(e.touches);
-
-        for (const t of fbTouchList(e.changedTouches)) {
-          const id = t.identifier;
-          // Ignore spurious cancel if FB Lite still reports this finger active
-          if (e.type === 'touchcancel' && stillActive.has(id)) continue;
-
-          if (id === jid) { jend(id); fbJoyOrigin = null; }
-          fbLookTouches.delete(id);
-          fbTouchRoles.delete(id);
-          if (drag && drag.id === id) drag = null;
+      document.addEventListener('touchmove', e => {
+        let handled = false;
+        for (const t of touchArray(e.changedTouches)) {
+          const role = roleByTouch.get(t.identifier);
+          if (!role) continue;
+          handled = true;
+          if (role.type === 'look' && cameraTouchId === t.identifier && drag && drag.id === t.identifier) {
+            moveLook(t.clientX, t.clientY);
+          }
         }
+        if (handled && e.cancelable) e.preventDefault();
+      }, { capture:true, passive:false });
 
-        fbReconcileTouches(e.touches);
+      const endLiteTouches = e => {
+        let handled = false;
+        for (const t of touchArray(e.changedTouches)) {
+          if (roleByTouch.has(t.identifier)) {
+            releaseTouch(t.identifier);
+            handled = true;
+          }
+        }
+        if (handled && e.cancelable) e.preventDefault();
       };
+      document.addEventListener('touchend', endLiteTouches, { capture:true, passive:false });
+      document.addEventListener('touchcancel', endLiteTouches, { capture:true, passive:false });
+      window.addEventListener('blur', clearLiteTouches);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) clearLiteTouches(); });
 
-      document.addEventListener('touchend', fbEndTouches, { capture: true, passive: false });
-      document.addEventListener('touchcancel', fbEndTouches, { capture: true, passive: false });
     } else {
+      // Keep the existing Pointer Events controls on all other devices/browsers.
       cv.addEventListener('pointerdown', e => {
         audio();
         if (drag !== null) return;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        drag = { id:e.pointerId, x:e.clientX, y:e.clientY };
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       });
       cv.addEventListener('pointermove', e => {
         if (!drag || e.pointerId !== drag.id) return;
         moveLook(e.clientX, e.clientY);
       });
-      const endDrag = e => endLook(e.pointerId);
+      const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
       cv.addEventListener('pointerup', endDrag);
       cv.addEventListener('pointercancel', endDrag);
 
+      function jmove(e) {
+        const r = joy.getBoundingClientRect();
+        const rx = ((e.clientX - r.left) / r.width) * 2 - 1;
+        const ry = ((e.clientY - r.top) / r.height) * 2 - 1;
+        const len = Math.max(1, Math.hypot(rx, ry));
+        J.x = rx / len; J.y = ry / len;
+        knob.style.transform = `translate(${J.x * (r.width * 0.28)}px,${J.y * (r.height * 0.28)}px)`;
+      }
+      const jend = e => {
+        if (e && jid !== null && e.pointerId !== jid) return;
+        jid = null; J.x = J.y = 0; knob.style.transform = ''; joy.classList.remove('active');
+      };
       joy.addEventListener('pointerdown', e => {
         e.stopPropagation(); audio();
         if (jid !== null) return;
@@ -3478,16 +3533,16 @@
         jmove(e);
       });
       joy.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
-      joy.addEventListener('pointerup', e => jend(e.pointerId));
-      joy.addEventListener('pointercancel', e => jend(e.pointerId));
+      joy.addEventListener('pointerup', jend);
+      joy.addEventListener('pointercancel', jend);
     }
 
     let run = false;
     const setRun = v => { run = v; $('run').classList.toggle('on', run); };
     $('run').onclick = e => { e.stopPropagation(); audio(); setRun(!run); };
     const jump = () => { if (!jy && !ride) { vy = 5.2; tone(280, 0.2, 0.08, 'square'); } };
-    if (facebookTouchFallback) {
-      $('jump').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio(); jump(); }, { passive: false });
+    if (facebookLiteCompatibilityMode) {
+      $('jump').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); audio(); jump(); }, { passive:false });
     } else {
       $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); audio(); jump(); });
     }
